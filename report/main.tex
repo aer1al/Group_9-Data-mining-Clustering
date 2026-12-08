@@ -1,0 +1,644 @@
+\documentclass[conference,10pt]{IEEEtran}
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{Tinos}}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{\setsansfont{Liberation Sans}}
+\IfFontExistsTF{Consolas}{\setmonofont{Consolas}}{\setmonofont{DejaVu Sans Mono}}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor,array,multirow}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{float}
+\graphicspath{{../results/figures/}}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\refname}{Tài liệu tham khảo}
+\begin{document}
+\title{Tìm hiểu và cài đặt lại FINCH: Phân cụm phân cấp dựa trên quan hệ láng giềng thứ nhất}
+\author{\IEEEauthorblockA{Môn: Khai thác dữ liệu và ứng dụng\\
+(Data Mining and Applications)\\
+Trường Đại học Khoa học tự nhiên, ĐHQG-HCM}\\[0.6em]
+\begin{tabular}{@{}c@{\hspace{3.0cm}}c@{}}
+\textbf{Thiều Quang} & \textbf{Tôn Thất Việt Khoa} \\
+MSSV: 24127114 & MSSV: 24127190
+\end{tabular}}
+\maketitle
+\begin{abstract}
+FINCH (First Integer Neighbor Clustering Hierarchy) xây dựng chuỗi phân hoạch từ quan hệ láng giềng thứ nhất. Nhóm phân tích cơ sở đồ thị, cài đặt độc lập bằng Python và kiểm tra bằng 17 unit tests. Trên dữ liệu MAT do tác giả phân phối, NMI của Mice Protein, MNIST-10K và STL-10 lần lượt là 51.47\%, 97.55\% và 85.04\%. Mice sử dụng biến thể giới hạn khoảng cách của mã MATLAB lịch sử; MNIST sử dụng số cụm đích được cung cấp trước; STL-10 dùng phân hoạch tự nhiên. Nhóm đối chiếu số cụm qua từng cấp, nghiên cứu ablation, độ bền vững và dữ liệu mới. Các phép thử UCI, pixel thô và proxy được giữ riêng như đối chứng; kết quả gần số công bố không đồng nghĩa toàn bộ giao thức hoặc nhãn phân hoạch giống hệt.
+\end{abstract}
+\begin{IEEEkeywords}
+Hierarchical clustering, FINCH, nearest neighbor, unsupervised learning, ablation study, reproducibility.
+\end{IEEEkeywords}
+
+\section{Giới thiệu và bối cảnh nghiên cứu}
+\subsection{Bài toán phân cụm và ví dụ}
+Phân cụm là việc chia tập dữ liệu thành các nhóm mà trong cùng nhóm các đối tượng được xem là tương đồng hơn so với các đối tượng ngoài nhóm. Khác phân loại có giám sát, dữ liệu phân cụm không cung cấp nhãn lớp để thuật toán học trực tiếp. Một cửa hàng có thể thu thập mô hình mua sắm của khách hàng mà chưa biết trước có bao nhiêu loại hành vi mua sắm; người phân tích cần phát hiện các phân nhóm tự nhiên trước khi đặt tên và ra quyết định. Trong sinh học, biểu hiện protein của chuột thí nghiệm có thể phân thành các nhóm đáp ứng thuốc. Trong thị giác máy tính, các vector đặc trưng ảnh có thể được nhóm thành tập ảnh cùng loại dù nhãn chưa được công bố.
+
+Khó khăn nằm ở chỗ khái niệm ``giống nhau'' thay đổi theo cách biểu diễn dữ liệu và thước đo khoảng cách. Hai vector gần nhau trong Euclidean chưa chắc gần nhau về ngữ nghĩa; ngược lại, hai cụm có cùng bản chất có thể chứa những điểm xa nhau nếu cụm có hình dạng cong hoặc mật độ thay đổi. Bởi vậy, chọn số cụm $k$, ngưỡng khoảng cách và độ đo phù hợp không đơn giản. Nhiều hệ thống phải dò nhiều cấu hình, tốn thời gian và dễ phụ thuộc kinh nghiệm của người vận hành.
+
+Nghiên cứu FINCH~\cite{finch} đặt ra câu hỏi đơn giản: có thể hình thành phân hoạch hữu ích \emph{chỉ từ chỉ số của láng giềng gần nhất} của từng điểm mà không đòi hỏi nhập trước $k$ hay không? Cách tiếp cận này đáng chú ý do thao tác cốt lõi khá trực quan nhưng tạo được một \emph{chuỗi} các phân hoạch từ chi tiết đến tổng quát. Trong đồ án, mục tiêu của nhóm không phải chứng minh FINCH luôn tốt hơn phương pháp khác, mà là hiểu thuật toán, tự hiện thực và phân tích thực nghiệm có giới hạn minh bạch.
+
+\subsection{Hai phương pháp tiền nhiệm và hạn chế}
+\textbf{K-Means.} Phương pháp phân hoạch này tìm $k$ tâm và tối thiểu hóa tổng bình phương khoảng cách điểm đến tâm; việc cập nhật tâm và nhãn diễn ra luân phiên. Ưu điểm là lập trình, tính toán và diễn giải tương đối dễ, đặc biệt khi cụm gần dạng cầu. Tuy nhiên, phải cung cấp trước số cụm $k$ và kết quả có thể phụ thuộc khởi tạo tâm. Khi dữ liệu gồm nhóm nối dài hoặc hình dạng khác nhau, việc chia không gian theo các tâm trung bình có thể không phù hợp. Ví dụ, chọn $k=3$ vì mục đích kinh doanh trong khi thực tế có năm kiểu hành vi sẽ ép các nhóm khác nhau vào cùng một cụm. Nghiên cứu FINCH muốn giảm sự phụ thuộc trực tiếp vào số cụm nhập vào như vậy~\cite{lloyd,jain}.
+
+\textbf{Hierarchical Agglomerative Clustering (HAC).} Cách làm truyền thống bắt đầu với mỗi mẫu là một cụm và lặp lại việc gộp hai cụm gần nhau nhất. Khoảng cách cụm phụ thuộc quy tắc liên kết, chẳng hạn single, average, complete hoặc Ward. Phương pháp cung cấp cấu trúc phân cấp thuận tiện nhưng vẫn cần quy định quy tắc liên kết và thường phải chọn nơi cắt dendrogram để lấy một phân hoạch cuối cùng. Nếu lưu ma trận khoảng cách của mọi cặp điểm, chi phí bộ nhớ tăng theo bình phương số mẫu. Với các bộ dữ liệu lớn, đây là giới hạn quan trọng. FINCH cố gắng thay thế chuỗi gộp từng cặp bằng các thành phần liên thông từ quan hệ láng giềng, qua đó sinh ra các mức phân hoạch tự nhiên hơn~\cite{ward,mullner}.
+
+\textbf{Spectral clustering.} Đây là một đối chiếu bổ sung: phương pháp xây đồ thị tương đồng, tạo Laplacian và dựa vào vector riêng để tìm cách chia dữ liệu. Nó có thể biểu diễn cấu trúc phi tuyến nhưng cần thiết kế đồ thị, tham số kernel hoặc số láng giềng, đồng thời phân rã ma trận có thể tốn nhiều tài nguyên. FINCH tránh bước trị riêng mà lấy trực tiếp thành phần liên thông trên quan hệ láng giềng thứ nhất~\cite{vonluxburg}.
+
+\subsection{Mục tiêu và giới hạn nghiên cứu của nhóm}
+Đồ án hướng tới bốn câu hỏi. Thứ nhất, điều kiện nối hai điểm trong công thức của bài được diễn đạt chính xác như thế nào? Thứ hai, vì sao việc lấy thành phần liên thông có thể thay thế một ma trận kề dày đặc trong cài đặt? Thứ ba, khi thay đổi đại diện cụm hoặc cách tạo cạnh, chất lượng phân cụm thay đổi như thế nào? Thứ tư, FINCH hoạt động ra sao trên dữ liệu ngoài các bộ thử trong nghiên cứu gốc? Nhóm bổ sung việc đối chiếu với K-Means và Ward để tránh đánh giá một phương pháp đơn lẻ.
+
+Đề HCMUS yêu cầu tái hiện các thực nghiệm của bài báo đã chọn. Sau giai đoạn đầu chỉ dùng dữ liệu có sẵn, nhóm đã chạy thêm Mice Protein từ UCI (1.080 mẫu) và khảo sát bản 1.077 mẫu sau khi loại ba quan sát thiếu nhiều thuộc tính. Hai nhánh còn lại là các \emph{proxy} trên Wine/Digits, một tập mới Breast Cancer và dữ liệu tổng hợp. Nhóm luôn tách kết quả Mice thật khỏi các phép thử thay thế; dùng Digits 1.797 mẫu không đồng nghĩa với việc đã tái hiện MNIST 10k hay 8,1 triệu mẫu của bài gốc.
+
+\section{Phương pháp FINCH}
+\subsection{Ký hiệu và phát biểu hình thức}
+Cho ma trận $X=[x_1^\top;\ldots;x_n^\top]\in\mathbb{R}^{n\times d}$, trong đó $n$ là số quan sát, $d$ là số thuộc tính và $x_i$ là vector đặc trưng của mẫu thứ $i$. Với khoảng cách $\delta(x_i,x_j)$, chỉ số láng giềng thứ nhất của mẫu $i$ được xác định bởi
+\begin{equation}\label{eq:nn}
+\kappa_i=\underset{j\in\{1,\ldots,n\},j\ne i}{\operatorname{argmin}}\delta(x_i,x_j).
+\end{equation}
+Nhóm dùng Euclidean trong bản chuẩn và thử cosine trong một thí nghiệm mở rộng. Để không vô tình chọn chính nó làm láng giềng, cài đặt loại $i$ khỏi các ứng viên. Trong trường hợp trùng vector hoặc có nhiều điểm đồng khoảng cách, lựa chọn cụ thể còn phụ thuộc cách xử lý đồng hạng của thư viện tìm láng giềng. Việc xử lý điểm trùng là chi tiết kỹ thuật cần kiểm tra vì có thể làm thay đổi cạnh của đồ thị.
+
+Bài báo đưa ra ma trận kề nhị phân $A\in\{0,1\}^{n\times n}$ thông qua ba quan hệ:
+\begin{equation}\label{eq:adj}
+A_{ij}=\begin{cases}1,&j=\kappa_i\ \vee\ i=\kappa_j\ \vee\ \kappa_i=\kappa_j,\\0,&\text{ngược lại.}\end{cases}
+\end{equation}
+Điều kiện đầu nối mẫu với láng giềng của nó; điều kiện thứ hai buộc mối nối đối xứng; điều kiện cuối nối các điểm cùng lựa chọn một láng giềng. Một thành phần liên thông trong đồ thị vô hướng sinh từ $A$ được xem là một cụm. Tại mức này, phương pháp không cần đặt ngưỡng cạnh hoặc số cụm đích. Khác tối ưu hóa hàm SSE của K-Means, công thức~\eqref{eq:adj} là \emph{quy tắc xây cấu trúc nối} xác định, không phải một bài toán tối ưu liên tục theo trọng số cạnh.
+
+\subsection{Tại sao có thể dùng union--find thay ma trận kề?}
+Đây là chi tiết nhóm thấy có ý nghĩa khi tự cài đặt. Nếu $\kappa_i=\kappa_j=t$ thì theo điều kiện thứ nhất ta đã có đường đi $i\leftrightarrow t\leftrightarrow j$. Do đó cạnh trực tiếp $i\leftrightarrow j$ ở điều kiện thứ ba không làm thay đổi \emph{thành phần liên thông}; nó chỉ bổ sung cạnh bên trong thành phần đã tồn tại. Điều kiện đối xứng cũng không làm đổi liên thông vì đồ thị được xem là vô hướng. Bởi vậy, muốn tìm \emph{nhãn cụm}, chỉ cần hợp $i$ với $\kappa_i$ cho mọi $i$.
+
+Giả sử $U(i,j)$ là phép hợp hai tập trong cấu trúc disjoint set union (DSU). Với quan hệ đóng bắc cầu của liên thông, hai công thức sau có cùng phân hoạch:
+\begin{equation}\label{eq:dsu}
+\operatorname{CC}(A)=\operatorname{CC}\bigl(\{(i,\kappa_i):i=1,\ldots,n\}\bigr).
+\end{equation}
+Chứng minh trực quan: mọi cạnh ở vế phải đều xuất hiện trong công thức~\eqref{eq:adj}; mọi cạnh thêm vào vế trái đã được nối bằng đường đi độ dài không quá hai ở vế phải. Như vậy hợp hai mẫu trong vòng lặp $n$ lần là đủ. Với path compression và union-by-size, phần xử lý liên thông có chi phí gần tuyến tính $O(n\alpha(n))$, trong đó $\alpha$ là hàm Ackermann nghịch đảo. \emph{Lưu ý:} kết luận này nói về chi phí của \emph{xây cụm sau khi đã có các chỉ số láng giềng}, không bao gồm chi phí tính láng giềng.
+
+\subsection{Xây dựng nhiều mức phân cấp}
+Một lần dùng công thức~\eqref{eq:adj} tạo phân hoạch $\Gamma_1$ với $c_1$ cụm. Để có mức tiếp theo, mỗi cụm được thay bằng vector trung bình của các thành viên:
+\begin{equation}\label{eq:mean}
+\mu_r=\frac{1}{|C_r|}\sum_{x_i\in C_r} x_i,\quad r=1,\ldots,c_1.
+\end{equation}
+Dữ liệu mới là tập $M_1=\{\mu_1,\ldots,\mu_{c_1}\}$. Tính láng giềng gần nhất giữa các tâm $\mu_r$, áp dụng tiếp quy tắc nối, rồi chuyển nhãn cụm của các đại diện về toàn bộ $n$ mẫu ban đầu. Các bước lặp lại để có chuỗi
+\begin{equation}\label{eq:hierarchy}
+\Gamma_1\preceq\Gamma_2\preceq\cdots\preceq\Gamma_L,
+\qquad c_1>c_2>\cdots>c_L,\end{equation}
+trong đó $\Gamma_a\preceq\Gamma_b$ nghĩa là mọi cụm ở mức $a$ nằm trọn trong một cụm ở mức $b$. Thuật toán dừng trước khi chuyển hết thành một cụm tầm thường (nếu mức này phát sinh trong lần gộp cuối), đúng tinh thần Algorithm 1 của bài~\cite{finch}.
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}[>=Latex, node distance=4mm, every node/.style={font=\footnotesize}, a/.style={draw,rounded corners=2pt,align=center,minimum width=43mm,minimum height=6mm,fill=blue!5}]
+\node[a] (x) {Dữ liệu $X$; chuẩn hóa thích hợp};
+\node[a,below=of x] (nn) {Tìm láng giềng $\kappa_i$};
+\node[a,below=of nn] (cc) {Hợp cạnh $(i,\kappa_i)$ bằng DSU};
+\node[a,below=of cc] (p) {Phân hoạch $\Gamma_{\ell}$};
+\node[a,below=of p] (m) {Tính trung bình các cụm};
+\node[a,below=of m] (d) {Kiểm tra số cụm; cập nhật $X$};
+\draw[->] (x)--(nn);\draw[->](nn)--(cc);\draw[->](cc)--(p);\draw[->](p)--(m);\draw[->](m)--(d);
+\draw[->] (d.east) -- ++(6mm,0) |- (nn.east);
+\end{tikzpicture}
+\caption{Pipeline FINCH do nhóm tự vẽ từ mô tả Algorithm 1. Cạnh vòng lại biểu diễn việc lặp ở mức cụm đại diện, không phải lặp trên đúng $n$ điểm gốc.}\label{fig:pipeline}
+\end{figure}
+
+Hình~\ref{fig:pipeline} tóm tắt luồng xử lý. Có hai điểm quan trọng. Một là nhãn thật $y$ không xuất hiện trong pipeline; nhãn chỉ dùng để đánh giá sau khi mô hình phân cụm. Hai là trung bình cụm có ý nghĩa khi không gian đặc trưng cho phép tính khoảng cách phù hợp giữa các tâm; nếu dùng thuộc tính phân loại thuần túy, trung bình không còn đại diện trực quan. Điều đó hạn chế phạm vi áp dụng trực tiếp của FINCH bản gốc.
+
+\subsection{Chế độ yêu cầu trước số cụm}
+Mặc dù FINCH thông thường không yêu cầu $k$, một ứng dụng có thể cần chính xác $k$ cụm. Bài báo có Algorithm 2: khởi đầu từ một phân hoạch có số cụm $c\ge k$, tính đại diện cụm, lập quan hệ láng giềng, sau đó \emph{chỉ gộp một cặp cụm được nối với nhau có khoảng cách nhỏ nhất} ở mỗi vòng, cập nhật tâm, và lặp cho tới khi còn $k$. Điều này khác với việc cắt dendrogram truyền thống, và không phải cùng chế độ với FINCH hoàn toàn tự động.
+
+Trong mã \texttt{refine\_to\_k}, nhóm tái tạo các cạnh trực tiếp và những cặp dùng chung láng giềng để chọn cặp có khoảng cách nhỏ nhất. Điều kiện này quan trọng: chỉ dùng một lần toàn bộ union--find sẽ gộp đồng thời nhiều cụm, dễ vượt quá số cụm mong muốn. Một giới hạn tự nhiên là Algorithm 2 chỉ có thể \emph{gộp}, không chia: muốn nhận $k$ cụm, mức ban đầu phải có ít nhất $k$ cụm. Việc sử dụng $k$ bằng số lớp thật trong thực nghiệm được đánh dấu \emph{oracle}, không được nhầm với lựa chọn không giám sát.
+
+\subsection{Độ phức tạp và giả định}
+Bài báo nêu độ phức tạp $O(n\log n)$ cho cấu hình có phương pháp tìm láng giềng hiệu quả, gần đúng khi cần, và cấu trúc dữ liệu thích hợp~\cite{finch}. Không nên hiểu rằng bất kỳ triển khai nào cũng đạt được giới hạn đó. Nếu tìm láng giềng chính xác bằng so sánh mọi cặp trong $\mathbb R^d$, bước đầu có thời gian cỡ $O(n^2d)$; khi dùng tìm kiếm brute force của scikit-learn, thời gian thực tế còn phụ thuộc tối ưu phép toán ma trận. Bộ nhớ lưu các vector là $O(nd)$ và vector chỉ số là $O(n)$, còn bộ nhớ tạm của công cụ tìm kiếm phụ thuộc cách chia khối và cài đặt thư viện. Nhóm không khẳng định toàn bộ chương trình này có $O(n)$ bộ nhớ nếu chưa đo chính xác ở môi trường triển khai.
+
+Các vòng phân cấp sau làm việc trên $c_1,c_2,\ldots$ tâm cụm, thường ít hơn nhiều so với $n$. Tuy nhiên, việc tính khoảng cách trong không gian chiều cao, dữ liệu chứa nhiều điểm trùng hoặc đặc trưng chưa chuẩn hóa có thể ảnh hưởng cả hiệu năng và chất lượng. So với Ward linkage phải quản lý quan hệ gần nhau giữa các cụm, FINCH có bước hợp thành phần liên thông đơn giản; so với K-Means, FINCH không cần tối ưu lặp đi lặp lại theo một $k$ đã xác định trước. Những đối chiếu này là mô tả cấu trúc phương pháp, không đủ để kết luận tốc độ hơn hoặc chính xác hơn trên mọi dữ liệu.
+
+\section{Phân tích phê bình bài báo}
+\subsection{Đóng góp theo cách hiểu của nhóm}
+\textbf{Đóng góp lý thuyết và mô hình hóa:} bài báo nêu một điều kiện hình thành nhóm dựa trên chỉ số láng giềng thứ nhất (công thức~\eqref{eq:adj}) và dùng các thành phần liên thông để biểu diễn phân hoạch mà không cần gán trọng số cạnh hay xác định số cụm trước. Đây là một cách nhìn khác về phân cụm: quan hệ gián tiếp có thể có ích hơn việc luôn so sánh khoảng cách của mọi cặp cụm. Tuy vậy, ``không tham số'' trong bài chủ yếu nói về số cụm và ngưỡng nối; lựa chọn đặc trưng và thước đo khoảng cách vẫn là quyết định quan trọng.
+
+\textbf{Đóng góp kỹ thuật:} kỹ thuật gộp theo từng mức bằng đại diện trung bình làm số đối tượng cần xử lý giảm dần. Thuật toán đơn giản hóa việc hình thành phân hoạch; các mức cụm có thể dùng làm pseudo-label trong một số pipeline biểu diễn đặc trưng khác. Trong đồ án, nhóm tách mô-đun tìm láng giềng, tìm thành phần liên thông, dựng đại diện và chọn mức để dễ kiểm tra độc lập.
+
+\textbf{Đóng góp thực nghiệm:} tác giả khảo sát dữ liệu sinh học, văn bản, ảnh chữ số và nhận dạng đối tượng, nêu các bảng NMI, ACC cùng chi phí thời gian. Chẳng hạn, Table 2 của bài báo báo cáo FINCH NMI 51.64\% trên Mice Protein và 97.55\% trên MNIST-10k với biểu diễn thực nghiệm tương ứng. Tính đa dạng của bộ dữ liệu giúp gợi ý khả năng áp dụng rộng, nhưng không thay thế việc kiểm tra lại trên dữ liệu mới~\cite{finch}.
+
+\subsection{Ba điểm mạnh}
+\textbf{Không cần biết trước số cụm khi tạo hierarchy.} Trường hợp không có nhãn hoặc chưa có yêu cầu nghiệp vụ cụ thể, người dùng có thể quan sát nhiều mức rồi lựa chọn mức phù hợp. Việc tránh xác định $k$ ở ngay bước đầu khác với K-Means và có ích trong khám phá dữ liệu. Tuy nhiên nếu muốn đúng $k$, Algorithm 2 vẫn cần $k$ như các phương pháp khác.
+
+\textbf{Quy tắc nối có thể diễn giải được.} Mỗi cạnh bắt đầu từ quan hệ một điểm và láng giềng gần nhất. Nhóm có thể xem một ví dụ 6 điểm, tính láng giềng rồi kiểm tra các thành phần bằng tay; quá trình này dễ giải thích trong vấn đáp hơn những mô hình phải giải bài toán trị riêng. Khả năng lý giải cục bộ là lợi ích thực tế, dù tính chất toàn cục của các chuỗi nối vẫn có thể phức tạp.
+
+\textbf{Có cấu trúc phân cấp đa độ phân giải.} Sau một lần khởi tạo, FINCH cung cấp những lựa chọn từ phân hoạch mịn đến thô. Kết quả ở mức trên bảo toàn việc các mẫu cùng cụm ở mức dưới vẫn nằm chung cụm. Điều này hỗ trợ trực quan hóa và đánh giá độ ổn định. Trong chương trình, nhóm kiểm tra bất biến lồng nhau bằng unit test, không chỉ dựa vào hình minh họa.
+
+\subsection{Ít nhất hai hạn chế}
+\textbf{Mất cân bằng và chain effect.} Một cạnh láng giềng không nhất thiết là liên kết có ý nghĩa về lớp thật; việc nối bắc cầu có thể kéo những vùng dữ liệu khác nhau vào cùng thành phần. Chỉ cần một chuỗi cầu nối, một cụm dự đoán có thể trở nên lớn hơn bản chất. Reciprocal-only ablation trong thực nghiệm là phép thử phản thực tế cho vai trò của các cạnh một chiều, nhưng không phải phương pháp gốc.
+
+\textbf{Phụ thuộc biểu diễn và khoảng cách.} Dù không yêu cầu $k$ ngay từ đầu, kết quả vẫn nhạy với scale, đặc trưng nhiễu và Euclidean/cosine. Khi các chiều có đơn vị khác nhau, thuộc tính có độ biến thiên lớn có thể chi phối láng giềng. Với dữ liệu văn bản chiều cao, Euclidean và cosine còn có thể cho quan hệ khác biệt. Bởi vậy ``parameter-free'' không đồng nghĩa ``không cần lựa chọn thiết kế''.
+
+\textbf{Khó công bằng khi so sánh benchmark.} Bài báo sử dụng đặc trưng CNN đã huấn luyện cho một số thí nghiệm ảnh. Nếu nhóm chỉ dùng pixel thô rồi so NMI với CNN feature, chênh lệch bao gồm tác động của biểu diễn đầu vào, không chỉ thuật toán FINCH. Một tái hiện nghiêm túc cần khớp tiền xử lý, số mẫu, feature và quy tắc lựa chọn phân hoạch, không chỉ chạy cùng tên dataset.
+
+\subsection{Giả định tiềm ẩn và hướng phát triển}
+Giả định ngầm quan trọng nhất là quan hệ láng giềng thứ nhất mang đủ thông tin về cụm; khi dữ liệu nhiều nhiễu, điểm ngoại lai hoặc mật độ không đều, giả định này có thể không đúng. Giả định thứ hai là trung bình vector của cụm vẫn nằm trong không gian có khoảng cách ý nghĩa. Giả định thứ ba là hình dạng tầng bậc được phản ánh tương đối tốt qua chuỗi gộp bằng tâm; một số cụm phi lồi có thể bị mất cấu trúc trong bước đại diện.
+
+\textbf{Hướng 1:} kết hợp quan hệ láng giềng lẫn nhau với kiểm tra ổn định hoặc mức tự tin để hạn chế nối nhầm do nhiễu. Hướng này có thể giảm chain effect nhưng sẽ bổ sung lựa chọn/ngưỡng, làm giảm tính không tham số. \textbf{Hướng 2:} xây dựng đại diện cụm bền vững với ngoại lai (trimmed mean hoặc medoid), đánh giá sự đánh đổi giữa chất lượng và tính toán. \textbf{Hướng 3:} kết hợp học biểu diễn trong không gian latent trước khi tìm láng giềng để làm tăng ý nghĩa ngữ nghĩa của quan hệ gần nhau. Mỗi hướng cần được kiểm chứng trên dữ liệu có nhãn và không nhãn để tránh tối ưu theo một benchmark duy nhất.
+
+\section{Tái hiện thực nghiệm và đánh giá}
+\subsection{Thiết kế, phạm vi và môi trường thực nghiệm}
+Nhóm đối chiếu hai thí nghiệm trên bộ Mice Protein thuộc bài báo: (1) đối chiếu chất lượng phân cụm tại tám cụm với kết quả Table 2; (2) tái hiện đường đi của số cụm qua các mức phân cấp trên dữ liệu 1.077 mẫu, tương ứng với Figure 3. Thực nghiệm thứ hai so sánh số cụm ở từng mức với bài báo và báo cáo NMI, ARI, ACC của nhóm. So sánh mã nhóm với gói FINCH tham chiếu qua mười mức là kiểm tra cài đặt hỗ trợ, không được tính thay cho một thực nghiệm bài báo. Ablation trên Wine, dữ liệu mới Breast Cancer và các thực nghiệm tương tự Tables 3--6 cung cấp thêm phân tích về tính chất thuật toán, nhưng không phải phép đo trên các tập dữ liệu gốc tương ứng. Nhóm thực hiện thêm MNIST-10k trên 784 đặc trưng pixel thô. Trong giai đoạn đối chứng ban đầu, do chưa sử dụng đặc trưng CNN/khuôn mặt theo bài báo và chưa khảo sát MNIST quy mô 8,1 triệu mẫu, phạm vi tái hiện được mô tả theo từng giao thức thay vì gộp mọi kết quả thành một bảng cùng điều kiện. Bộ Mice UCI có 1.080 mẫu nguồn; nhóm phân tích 1.077 mẫu sau khi loại ba mẫu thiếu hơn năm thuộc tính, nhưng chưa xác minh đây có phải đúng bước tiền xử lý của tác giả hay không. Chi tiết được nêu ở Mục~\ref{sec:micevalidation}.
+
+Quy trình được tổ chức thành notebook marimo riêng cho so sánh chính, ablation, dữ liệu mới và tập giấy gốc. Đây là cách chia giúp kiểm tra và tái lập kết quả. Tất cả kết quả CSV được sinh bằng script từ đầu đến cuối, không sửa tay. Random seed cố định bằng 42 cho K-Means và lấy mẫu khi tính silhouette; FINCH mặc định không cần khởi tạo ngẫu nhiên. Code cốt lõi nằm trong \texttt{src/finch.py} và có docstring; notebook làm nhiệm vụ trình bày, điều phối và diễn giải.
+
+\subsection{Chuẩn hóa và sự công bằng của đối chứng}
+Đối với Wine, Digits và Breast Cancer, dữ liệu đầu vào được chuẩn hóa theo từng chiều bằng StandardScaler trước khi phân cụm. Phép chuẩn hóa dùng toàn bộ ma trận đặc trưng không có nhãn, phù hợp hoàn cảnh clustering. Nhóm cho FINCH, K-Means và Ward dùng chính ma trận đó. Mỗi baseline có tên \texttt{\_true\_k} để nêu rõ số cụm dùng bằng số lớp có nhãn thật. Điều này hỗ trợ đối chiếu nhưng có lợi thế thông tin so với FINCH tự động; vì thế báo cáo không khẳng định so sánh hoàn toàn ngang hàng về mức thông tin đầu vào.
+
+FINCH tạo một danh sách các mức phân hoạch. Do bài báo không quy định sử dụng silhouette cho mọi benchmark, nhóm tự thiết kế chế độ \texttt{FINCH\_auto\_silhouette}: chọn mức đạt silhouette cao nhất trên mẫu con cố định tối đa 1000 điểm; số cụm thật không dùng cho lựa chọn này. Ở chế độ \texttt{\_oracle}, nhóm lấy mức còn đủ cụm và dùng Algorithm 2 để thu $k$ cụm, công khai rằng đây là chế độ được cung cấp trước $k$. Điểm quan trọng là không dùng nhãn thật để chọn một mức thuận lợi nhất trên thang NMI rồi gọi đó là kết quả không giám sát.
+
+\subsection{Các chỉ số đánh giá}
+Đối với nhãn thật $Y$ và nhãn cụm $C$, ACC được tính qua ghép cặp tối ưu giữa các mã cụm và nhãn lớp bằng Hungarian assignment~\cite{kuhn}. Phép ánh xạ một-một tối ưu giải thích vì sao không được so trực tiếp mã nhãn $0,1,2$ với mã cụm $0,1,2$ do thuật toán sinh ra:
+\begin{equation}\label{eq:acc}
+\operatorname{ACC}=\frac{1}{n}\max_{m\,\mathrm{1-1}}\sum_{i=1}^{n}\mathbf{1}\{y_i=m(c_i)\}.
+\end{equation}
+Ngoài ACC, Normalized Mutual Information (NMI) đo thông tin được chia sẻ giữa hai phân hoạch sau khi chuẩn hóa entropy; Adjusted Rand Index (ARI) đo độ tương đồng của các cặp điểm sau hiệu chỉnh may rủi. Hai chỉ số này không yêu cầu đồng nhất mã nhãn~\cite{hubert,strehl}.
+
+Khi không có nhãn thật, silhouette dùng khoảng cách trung bình trong cụm $a(i)$ và khoảng cách đến cụm gần thứ hai $b(i)$:
+\begin{equation}\label{eq:sil}
+s(i)=\frac{b(i)-a(i)}{\max\{a(i),b(i)\}}.
+\end{equation}
+Silhouette cao thường cho thấy cụm tương đối tách biệt nhưng không đảm bảo phản ánh đúng ngữ nghĩa lớp~\cite{rousseeuw}. Nhóm còn lưu Davies--Bouldin Index (DBI; càng nhỏ thường càng tốt) và Calinski--Harabasz (CH; càng cao thường càng tốt) để tránh dựa vào một chỉ số duy nhất. Các chỉ số nội tại không xác định khi chỉ có một cụm; hệ thống ghi \texttt{NaN}, không gán 0 vì 0 có thể bị hiểu sai thành điểm thực.
+
+\subsection{Kết quả định lượng trên hai bộ dữ liệu proxy}
+Bảng~\ref{tab:main} chứa các kết quả \emph{được tính bằng chương trình} với dữ liệu Wine và Digits. NMI, ARI, ACC là tỉ lệ từ 0 đến 1. Cả ba baseline đều dùng $k$ thật, còn FINCH auto có thể trả về số cụm khác số lớp thật. Trên Wine, FINCH auto NMI 0.709 và ACC 0.904, thấp hơn K-Means trong cấu hình này. Trên Digits, FINCH auto NMI 0.777 nhưng ACC chỉ 0.644 do dự đoán 19 cụm trong khi số lớp thật là 10. Vì ACC dùng ghép nhãn một-một, nhiều cụm bị ``phân mảnh'' một lớp có thể làm giảm ACC rõ rệt dù NMI tương đối cao.
+
+\begin{table}[!t]
+\caption{Thực nghiệm \emph{offline proxy} đã chạy; không phải dữ liệu gốc bài báo.}\label{tab:main}
+\centering\scriptsize
+\begin{tabular}{@{}llrrrr@{}}\toprule
+Dữ liệu & Phương pháp & $\hat{k}$ & NMI & ARI & ACC\\\midrule
+Wine & FINCH auto &3&.709&.726&.904\\
+ & FINCH oracle &3&.709&.726&.904\\
+ & K-Means &3&.876&.897&.966\\
+ & Ward &3&.786&.790&.927\\\midrule
+Digits & FINCH auto &19&.777&.632&.644\\
+ & FINCH oracle &10&.579&.208&.436\\
+ & K-Means &10&.671&.534&.663\\
+ & Ward &10&.796&.664&.745\\\bottomrule
+\end{tabular}
+\end{table}
+
+Một nhận xét đáng chú ý: FINCH oracle ở Digits có NMI thấp hơn FINCH auto. Điều này cho thấy ``ép về đúng số lớp'' không nhất thiết làm cấu trúc phân cụm gần nhãn thật hơn. Bước gộp một cặp theo tâm có thể đánh mất ranh giới đã tương đối tốt ở mức mịn hơn. Nhóm không suy rộng từ một tập dữ liệu thành quy luật chung; cần lặp với cách biểu diễn khác, thử nhiều tập và bổ sung khoảng tin cậy nếu có ngẫu nhiên trong quá trình xử lý.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=.99\columnwidth]{wine_pca.png}
+\caption{Wine: trực quan PCA 2D tự tạo, so sánh nhãn thật (trái) và mức FINCH chọn theo silhouette (phải). PCA chỉ dùng để vẽ, không được dùng để tạo cụm.}\label{fig:wine}
+\end{figure}
+
+Hình~\ref{fig:wine} minh họa một ví dụ mà ranh giới cụm khá gần các nhóm có nhãn nhưng vẫn còn vùng chồng lấn. Lưu ý PCA là phép chiếu tuyến tính làm mất thông tin; hình 2D không đủ thay thế các chỉ số trên không gian dữ liệu 13 chiều. Vì vậy phần so sánh dựa trên kết quả định lượng và chỉ dùng hình làm phương tiện giải thích. Hình là kết quả nhóm tạo từ dữ liệu thử nghiệm, không sao chép hình gốc của bài báo.
+
+\subsection{So sánh với số liệu bài báo và độ lệch tương đối}
+Trong Table 2, Sarfraz và cộng sự báo cáo NMI 51,64\% trên Mice Protein và 97,55\% trên MNIST-10k~\cite{finch}. Trong đối chứng ban đầu, nhóm đã chạy cả hai tập dữ liệu thật, nhưng MNIST sử dụng đặc trưng pixel thô; tuy nhiên chưa xác minh toàn bộ cách xử lý dữ liệu và chọn phân hoạch giống tác giả. Vì thế Bảng~\ref{tab:paper} công bố điểm đo kèm điều kiện, \emph{không} coi chênh lệch đó là sai số tái hiện đã kiểm chứng. Digits và Wine không dùng để tính độ lệch so với Mice hoặc MNIST.
+
+\begin{table}[!t]
+\caption{NMI Mice: đối chiếu mô tả giữa số công bố và kết quả nhóm; chênh lệch không phải sai số cùng giao thức đã xác nhận.}\label{tab:paper}
+\centering\scriptsize
+\begin{tabular}{@{}lrrr@{}}\toprule
+Cấu hình & Số cụm & NMI & $\Delta$ tương đối\\\midrule
+Bài gốc (1.077 mẫu) & 8 & .5164 & ---\\
+FINCH median + Z-score, Level 4 (1.077) & 8 & .2696 & $-47.79\%$*\\
+Gói tham chiếu, median + Z-score, Level 4 & 8 & .2696 & ---\\
+FINCH auto (1.080 mẫu) & 338 & .5266 & ---\\\bottomrule
+\end{tabular}
+\end{table}
+
+*Chênh lệch tương đối mô tả $100(0.2696-0.5164)/0.5164$; chỉ số này không phải sai số tái hiện có thể kết luận vì tiền xử lý/đặc trưng gốc chưa được xác minh hoàn toàn. NMI của FINCH auto trên 1.080 mẫu gần số công bố nhưng sinh tới 338 cụm; coi hai kết quả là tương đương chỉ vì NMI gần nhau sẽ dẫn tới kết luận sai. Phân tích từng bước nằm ở Mục~\ref{sec:micevalidation}.
+
+\subsection{Ablation study: thành phần nào quan trọng?}
+Nhóm thực hiện các phép ablation để đánh giá ảnh hưởng của từng thành phần kỹ thuật. Nhóm khảo sát ba biến thể trên Wine. Trong cấu hình chuẩn FINCH, tâm cụm là vector trung bình. \emph{Medoid} chọn một quan sát đại diện nằm trong chính cụm thay vì tính trung bình; đây là phép thay thế đại diện. \emph{Reciprocal-only} chỉ cho phép cạnh $(i,j)$ khi $\kappa_i=j$ và $\kappa_j=i$; đây là phép loại bỏ toàn bộ các cạnh láng giềng một chiều. \emph{Cosine} thay Euclidean ở bước tìm láng giềng. Mỗi biến thể chỉ thay một quyết định thiết kế để có thể so với bản chuẩn.
+
+\begin{table}[!t]
+\caption{Ablation Wine: NMI/ARI/ACC đo thật từ mã chạy.}\label{tab:ablate}
+\centering\scriptsize
+\begin{tabular}{@{}p{25mm}rrrr@{}}\toprule
+Biến thể & $\hat{k}$ & NMI & ARI & ACC\\\midrule
+FINCH bản chuẩn &3&.709&.726&.904\\
+Thay mean bằng medoid &3&.683&.623&.860\\
+Chỉ cạnh hai chiều &2&.009&-.002&.393\\
+Thay cosine &3&.714&.686&.888\\\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng~\ref{tab:ablate} cho thấy dùng medoid hạ NMI từ 0.709 còn 0.683 trong điều kiện Wine; đây là bằng chứng thực nghiệm có giới hạn rằng trung bình đang hữu ích với đặc trưng đã chuẩn hóa. Khi chỉ giữ cạnh tương hỗ, NMI gần 0; việc loại bỏ các liên kết một chiều phá vỡ chuỗi kết nối quan trọng của mô hình gốc. Dùng cosine thay Euclidean đem lại NMI nhỉnh hơn nhưng ARI và ACC giảm, chứng tỏ kết luận ``cải thiện'' có thể đổi theo chỉ số. Cần tránh đánh đồng sai khác nhỏ trên một bộ dữ liệu với tiến bộ có ý nghĩa thống kê.
+
+Ngoài ba biến thể trên, nhóm còn nhận ra một \emph{ablation suy luận}: xóa riêng hạng tử ``cùng láng giềng'' trong công thức~\eqref{eq:adj}, nhưng vẫn giữ cạnh $(i,\kappa_i)$ và cạnh đối xứng, sẽ \emph{không} làm đổi thành phần liên thông. Lý do đã chứng minh ở~\eqref{eq:dsu}. Nhận xét này giúp tránh một thí nghiệm không có tác dụng rồi vội vàng kết luận ``shared neighbor không quan trọng''. Trong ngữ cảnh graph trực tiếp thì cạnh có thể khác, nhưng đối với \emph{partition by connected components}, hai biểu diễn cho cùng nhãn cụm.
+
+\subsection{Dữ liệu mới: Breast Cancer}
+Breast Cancer Wisconsin Diagnostic có 569 mẫu, 30 thuộc tính, hai lớp và không nằm trong danh sách benchmark gốc nêu tại Table 1 của FINCH. Nhóm dùng chính quy trình chuẩn hóa, tìm láng giềng, chọn mức, đánh giá như hai tập offline trước. Bảng~\ref{tab:new} cho thấy FINCH tự động sinh bốn cụm, NMI 0.327 và ACC một-một 0.452. Khi có trước hai lớp, chế độ Oracle về hai cụm tăng ACC lên 0.793, song K-Means và Ward với $k=2$ vẫn cao hơn trên cấu hình này.
+
+\begin{table}[!t]
+\caption{Thực nghiệm tập mới Breast Cancer (n=569).}\label{tab:new}
+\centering\scriptsize
+\begin{tabular}{@{}p{25mm}rrrr@{}}\toprule
+Phương pháp & $\hat{k}$ & NMI & ARI & ACC\\\midrule
+FINCH auto &4&.327&.272&.452\\
+FINCH oracle &2&.316&.323&.793\\
+K-Means ($k=2$) &2&.532&.654&.905\\
+Ward ($k=2$) &2&.457&.575&.880\\\bottomrule
+\end{tabular}
+\end{table}
+
+Kết quả này nhắc nhóm rằng một công trình có thể rất hiệu quả trên những bộ dữ liệu có đặc trưng tốt nhưng kém hơn baseline trên dữ liệu không thuận lợi cho quan hệ láng giềng thứ nhất. Đặc trưng chẩn đoán có thể chứa các nhóm biểu hiện liên tục, khó tách riêng theo mô hình cụm tự nhiên. Cách dùng nhãn thật trong đánh giá chỉ nhằm kiểm tra mức tương đồng, \emph{không} chứng minh FINCH thích hợp cho chẩn đoán bệnh. Nhóm không đưa ra khuyến nghị y khoa nào từ kết quả clustering này.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=.99\columnwidth]{breast_cancer_pca.png}
+\caption{PCA 2D của dữ liệu mới, do nhóm tạo; màu ở panel phải là nhãn FINCH tự chọn, không phải dự đoán bệnh lâm sàng.}\label{fig:cancer}
+\end{figure}
+
+Hình~\ref{fig:cancer} giúp quan sát sự khác biệt giữa lớp thật và cụm tự động. Một lần nữa, PCA chỉ để trình bày. Khi báo cáo NMI, ARI và ACC, phép tính dùng nhãn cụm từ không gian 30 chiều đã chuẩn hóa; không phải nhãn phân cụm từ hình chiếu 2D. Đây là cách nhóm tránh nhầm lẫn giữa hình minh họa trực quan và thuật toán thực nghiệm.
+
+\subsection{Khả năng tái lập, kiểm thử và W\&B}
+Mã chia thành phần thuật toán, dữ liệu, metric, scripts và kiểm thử. Trong bản cập nhật trên Windows với Python 3.13, \texttt{pytest -q} báo \texttt{17 passed}; 16 notebook qua kiểm tra cú pháp, hai notebook mới (15 và 16) đã xuất HTML cục bộ. Bản trước đã xuất HTML cho 14 notebook. Mã kiểm chứng Mice với \texttt{finch-clust==0.2.3} cho ARI bằng 1 giữa hai cách chia ở cả mười cấp đã khảo sát; điều đó xác nhận phân hoạch, không xác nhận giao thức dữ liệu của bài báo.
+
+Các script thí nghiệm đã ghi 28 runs lên dự án Weights \& Biases, bao gồm kết quả dữ liệu gốc Mice và MNIST-10k, các thí nghiệm đối chứng và kiểm tra độ bền vững. Từng run lưu dãy metric và thiết lập đo để đối chiếu với bảng trong báo cáo; kết quả thống kê trình bày ở đây lấy từ đầu ra thực thi, không lấy từ hình minh họa. Các notebook marimo dùng để tổ chức và giải thích thí nghiệm, còn mã phân cụm nằm trong mô-đun dùng chung nhằm hạn chế khác biệt giữa giao diện notebook và script.
+
+\subsection{Bàn về các nguyên nhân có thể gây sai lệch}
+Các đối chứng Mice và MNIST ban đầu đã được chạy trên dữ liệu thực, song để phân tích chênh lệch với số công bố cần phân biệt các khác biệt giao thức: (1) số dòng và điều kiện lọc mẫu có trùng với bài; (2) số chiều và loại đặc trưng có khớp hay không; (3) tiêu chuẩn chuẩn hóa, cách xử lý thiếu giá trị và đơn vị khoảng cách; (4) cách xử lý các điểm trùng/tie trong nearest neighbor; (5) chọn mức FINCH như tác giả; (6) chính sách cho phép cung cấp trước $k$; (7) phiên bản thư viện và BLAS; và (8) sai khác giữa tìm kiếm láng giềng chính xác với xấp xỉ. Đây là các nguyên nhân hợp lý về mặt phương pháp nhưng sẽ chỉ được gọi là \emph{nguyên nhân xác nhận} khi có thực nghiệm đối chiếu. Không thể từ một độ lệch bất kỳ tự động kết luận thư viện phiên bản mới là nguyên nhân.
+
+Tương tự, để so sánh thời gian FINCH với baseline công bằng, cần chạy trên cùng máy, cùng đặc trưng, cùng số luồng CPU và số lần lặp, phân biệt thời gian tiền xử lý với thời gian thuật toán. Table 5 của bài gốc sử dụng phần cứng và một số implementation khác nhau; sao chép các thời gian đó cạnh thời gian chạy trên laptop người học sẽ tạo ra một bảng thiếu kiểm soát. Vì vậy CSV có trường \texttt{runtime\_seconds} nhưng báo cáo hiện tại chưa đưa ra kết luận tăng tốc hoặc tiết kiệm bộ nhớ so với tác giả.
+
+\subsection{Kiểm chứng cơ chế qua ví dụ và bất biến}
+\subsubsection{Ví dụ tám điểm}
+Để hiểu rõ cơ chế FINCH và minh họa các phép biến đổi cụm, nhóm tự tạo một bộ dữ liệu hai chiều chỉ gồm tám điểm. Điểm số 1 và 2 ở gần nhau, số 3 và 4 tạo cặp khác ở gần chúng; số 5--6 và 7--8 tạo hai cặp ở xa. Bảng~\ref{tab:manual} trình bày đầy đủ tọa độ và chỉ số láng giềng gần nhất. Ví dụ được chọn để mỗi điểm có một láng giềng rõ ràng và không xảy ra trường hợp hai khoảng cách bằng nhau.
+
+\begin{table}[!t]\centering
+\caption{Ví dụ tự thiết kế: tám điểm và láng giềng thứ nhất của chúng.}\label{tab:manual}
+\scriptsize
+\begin{tabular}{@{}crrc|crrc@{}}\toprule
+$i$&$x_i^{(1)}$&$x_i^{(2)}$&$\kappa_i$&$i$&$x_i^{(1)}$&$x_i^{(2)}$&$\kappa_i$\\\midrule
+1&0&0&2&5&8&8&6\\
+2&.1&0&1&6&8.1&8&5\\
+3&1&1&4&7&10&10&8\\
+4&1.1&1&3&8&10.1&10&7\\\bottomrule
+\end{tabular}
+\end{table}
+
+Ở vòng đầu, vector láng giềng là $(2,1,4,3,6,5,8,7)$. Vì mỗi điểm nối với láng giềng trong cặp tương ứng, các thành phần liên thông là $\{1,2\}$, $\{3,4\}$, $\{5,6\}$ và $\{7,8\}$. Số cụm là bốn, dù chưa nhập $k=4$. Lấy trung bình mỗi cụm theo~\eqref{eq:mean}, ta được bốn đại diện
+\begin{equation}\label{eq:manualmean}
+M_1=\{(0.05,0),(1.05,1),(8.05,8),(10.05,10)\}.
+\end{equation}
+Tại mức tiếp theo, hai đại diện đầu gần nhau hơn các đại diện còn lại; hai đại diện cuối cũng gần nhau. Khi nối mỗi tâm với láng giềng gần nhất, ta được hai cụm $\{1,2,3,4\}$ và $\{5,6,7,8\}$. Nếu tiếp tục chỉ còn hai đại diện, bước gộp kế tiếp sẽ có một cụm. Thuật toán giữ lại các mức chưa tầm thường, do đó kết quả của ví dụ là $\Gamma_1$ gồm bốn cụm và $\Gamma_2$ gồm hai cụm. Phép minh họa này cho thấy rõ tại sao phân hoạch sau là \emph{coarsening} của phân hoạch trước, chứ không phải phép phân cụm độc lập làm đảo lộn nhãn thành viên.
+
+\subsubsection{Các bất biến cài đặt}
+Bất biến quan trọng thứ nhất là $\kappa_i\ne i$. Nếu để mỗi điểm tự chọn làm láng giềng, công thức nối có thể tạo những cụm đơn lẻ vô nghĩa. Bản cài đặt thực hiện một phép kiểm tra để luôn chọn một chỉ số khác chính nó ngay cả khi tồn tại mẫu trùng tọa độ. Bất biến thứ hai là tại mỗi mức, nhãn cụm là một vector độ dài bằng số mẫu ban đầu $n$, dù việc phân cụm được tính trên một số tâm ít hơn. Quá trình ánh xạ từ nhãn cụm đại diện về nhãn gốc là thao tác dễ nhầm nhất trong phần hiện thực.
+
+Bất biến thứ ba là quan hệ lồng nhau: với mọi $x_i,x_j$ thuộc cùng một cụm tại mức $\ell$, hai điểm vẫn phải thuộc cùng một cụm ở mức $\ell+1$. Có thể kiểm tra điều đó mà không cần nhãn thật bằng cách duyệt từng cụm cũ và đếm số nhãn mới xuất hiện trong cụm đó; kết quả phải bằng một. Bất biến thứ tư là $c_{\ell+1}<c_\ell$ cho các mức được lưu. Vì mỗi nút có một láng giềng khác nó, số thành phần phải giảm trong lần hình thành mức đầu tiên; ở các mức sau, nếu số cụm không giảm, vòng lặp phải dừng để tránh chạy vô hạn.
+
+Về tính đúng đắn của Hungarian ACC, nếu nhãn thật là $(0,0,1,1)$ và nhãn dự đoán là $(9,9,4,4)$, ACC phải bằng 1 chứ không phải 0. Kịch bản kiểm thử này phát hiện lỗi phổ biến khi so sánh mã lớp bằng toán tử bằng trực tiếp. Ngoài ra, chương trình cần từ chối dữ liệu chứa \texttt{NaN}, kích thước ít hơn hai quan sát hoặc số cụm đích ngoài phạm vi cho phép. Đó là kiểm thử về dữ liệu và API, bổ sung cho kiểm thử toán học của thuật toán.
+
+\subsubsection{Các mức độ xác minh}
+Trong đánh giá thực nghiệm, cần phân biệt ba tầng chứng cứ. \emph{Unit tests} kiểm tra một tính chất cụ thể như liên thông hoặc ghép nhãn. \emph{Integration test} chạy toàn bộ chuỗi tiền xử lý, clustering, metric và ghi file cho một tập dữ liệu. \emph{Paper reproduction} còn yêu cầu khớp thiết lập thực nghiệm và đối chiếu với số tác giả. Một mã đạt hết test nhưng dùng sai feature MNIST vẫn không thể được xem là tái hiện đúng Table 2. Ngược lại, chỉ việc có một số NMI vô tình gần số gốc cũng không chứng minh code đúng nếu lựa chọn mức dựa vào nhãn thật mà không công khai. Ba tầng kiểm tra này giúp nhóm báo cáo kết quả một cách phù hợp với bằng chứng hiện có.
+
+\subsection{Hành vi của các mức phân cấp}
+\subsubsection{Diễn tiến phân hoạch}
+Khác K-Means với một lựa chọn $k$ cụ thể, FINCH đầu ra là một tập phân hoạch. Nếu chỉ báo cáo một mức được chọn, người đọc khó đánh giá phương pháp có giữ được cấu trúc nhãn trong khi gộp hay không. Vì vậy nhóm ghi lại số cụm, NMI, ARI và ACC ở \emph{mọi mức} trên hai tập Wine và Digits. Bảng~\ref{tab:level} là kết quả chạy thực tế, không nội suy từ hình. Dữ liệu Wine đi qua ba mức có 40, 8 và 3 cụm; Digits đi qua bốn mức có 393, 83, 19 và 5 cụm.
+
+\begin{table}[!t]\centering
+\caption{Diễn tiến hierarchy khi dùng đặc trưng offline đã chuẩn hóa.}\label{tab:level}
+\scriptsize
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Dữ liệu& Mức& $\hat{k}$& NMI& ARI& ACC\\\midrule
+Wine&1&40&.422&.099&.169\\
+&2&8&.546&.416&.579\\
+&3&3&.709&.726&.904\\\midrule
+Digits&1&393&.553&.052&.083\\
+&2&83&.675&.269&.283\\
+&3&19&.777&.632&.644\\
+&4&5&.630&.333&.491\\\bottomrule
+\end{tabular}
+\end{table}
+
+Với Wine, NMI tăng đều qua ba mức, phù hợp khả năng cấu trúc tự nhiên của dữ liệu đang được gom lại theo hướng gần với ba lớp thật. Với Digits, NMI tăng đến mức ba rồi giảm ở mức bốn. Điều này cho thấy hierarchy không có bảo đảm về NMI tăng đơn điệu. Phép gộp giảm số cụm nhưng có thể mất ranh giới của các lớp chữ số; do đó việc ``chọn mức nào'' thực sự là một quyết định cần giải thích, chứ không phải lúc nào chọn mức thô nhất cũng tốt. Dùng nhãn thật để tìm đỉnh của đường NMI chỉ được coi là phân tích hậu nghiệm, không phải thủ tục FINCH không giám sát.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=.96\columnwidth]{hierarchy_nmi.png}
+\caption{NMI tại từng mức FINCH trên Wine và Digits, do script \texttt{scripts/diagnostics.py} tạo từ kết quả thật. Các trục chỉ dùng mức phân cấp, không dùng số lần lặp tối ưu.}\label{fig:hier}
+\end{figure}
+
+Hình~\ref{fig:hier} bổ sung cho Bảng~\ref{tab:level} bằng việc thể hiện xu hướng tăng và sau đó có thể giảm. Một hệ quả thực hành là nếu mục đích khám phá, nhà phân tích nên giữ lại cả dãy phân hoạch cùng số cụm, không chỉ nhãn cuối cùng. Nếu cần một kết quả duy nhất, nên dùng tiêu chí phù hợp bản chất bài toán như silhouette, độ ổn định cụm hoặc thông tin nghiệp vụ được phép sử dụng, đồng thời ghi rõ tiêu chí đó có dùng nhãn hay không. Trong đồ án nhóm chọn silhouette để tránh rò rỉ nhãn ở chế độ auto, nhưng thừa nhận silhouette có thiên hướng riêng đối với cụm đặc và cách đo khoảng cách Euclidean.
+
+\subsubsection{Chỉ số nội tại và ngoại tại}
+NMI, ARI và ACC được gọi là độ đo bên ngoài vì cần nhãn chuẩn. Silhouette, DBI và CH đo hình học của cụm, không cần lớp thật. Hai loại thước đo trả lời hai câu hỏi khác nhau: cụm có tạo hình dạng hợp lý trong không gian đặc trưng hay không, và nhãn cụm có phù hợp nhãn quan sát bên ngoài hay không. Hai mục tiêu không đồng nhất. Trên Digits, mức có nhiều hơn mười cụm có thể được chọn vì silhouette của một vài chữ số riêng rẽ tốt hơn, nhưng ACC ghép một-một phạt trường hợp một lớp thật bị chia thành nhiều cụm.
+
+Không nên xem ACC là độ đo ``chính xác phân loại'' vì FINCH chưa học dự đoán nhãn cho một đối tượng mới từ dữ liệu huấn luyện. Nó chỉ đánh giá độ tương đồng giữa hai cách chia các điểm đang có. Ngay cả khi ACC cao, ta không thể kết luận hệ thống nhận dạng chữ số có thể nhận dữ liệu mới với cùng độ chính xác nếu chưa xây dựng riêng quy trình ngoại suy nhãn và kiểm thử trên mẫu độc lập.
+
+\subsection{Chi phí tính toán và khả năng mở rộng}
+\subsubsection{Thiết lập đo thời gian}
+Nhóm tạo một khảo sát kích thước trên Digits, dùng một thứ tự hoán vị cố định với seed 42 rồi lấy lần lượt 250, 500, 1000 và 1500 điểm đầu. Mỗi kích thước chạy FINCH ba lần; lấy trung vị thời gian đo bằng bộ đếm thời gian đơn điệu. Việc chạy trên cùng ma trận đặc trưng 64 chiều đã chuẩn hóa giúp giảm một số nguồn khác biệt do tiền xử lý. Bảng~\ref{tab:time} thể hiện kết quả đã đo trong môi trường tạo đồ án; thời gian được làm tròn tới 3 chữ số thập phân và vì nhỏ nên có thể thay đổi đáng kể giữa các máy.
+
+\begin{table}[!t]\centering
+\caption{Khảo sát thời gian FINCH với nearest neighbor brute-force trên Digits.}\label{tab:time}
+\scriptsize
+\begin{tabular}{@{}rrrrr@{}}\toprule
+$n$&Trung vị (s)&Min (s)&Max (s)&Số mức\\\midrule
+250&.006&.006&.006&3\\
+500&.010&.010&.010&3\\
+1000&.020&.020&.021&4\\
+1500&.029&.024&.032&4\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]\centering
+\includegraphics[width=.95\columnwidth]{runtime_scaling.png}
+\caption{Thời gian quan sát với cùng mã và môi trường. Vùng tô thể hiện min--max ba lần chạy; không phải khoảng tin cậy thống kê.}\label{fig:timing}
+\end{figure}
+
+Hình~\ref{fig:timing} cho thấy thời gian tăng khi kích thước dữ liệu tăng trong dải đã thử. Tuy vậy, đây là dải nhỏ, thời gian còn phụ thuộc cách thư viện vector hóa phép nhân ma trận và số luồng BLAS; không thể từ bốn điểm đo kết luận tốc độ tiệm cận $O(n)$ hay $O(n\log n)$. Phân tích lý thuyết trước đó cho biết nearest neighbor brute-force có giới hạn trường hợp xấu cỡ $O(n^2d)$. Nếu mục tiêu mở rộng tới hàng triệu mẫu như bài gốc, cần sử dụng chỉ số xấp xỉ ANN, đo bộ nhớ thực tế và tái kiểm tra NMI vì láng giềng xấp xỉ có thể làm thay đổi thành phần liên thông.
+
+\subsubsection{Chi phí bộ nhớ và triển khai}
+Ba nguồn tài nguyên cần tách biệt là lưu vector đầu vào, tìm kiếm láng giềng và tạo phân cấp. Vector đặc trưng dữ liệu chiếm khoảng $nd$ phần tử; nếu float64, lý thuyết là $8nd$ byte chưa kể overhead. Một ma trận khoảng cách đầy đủ lưu tất cả cặp chiếm khoảng $8n^2$ byte nếu float64. Khi $n=100{,}000$, con số này lên tới khoảng 80 GB, chưa kể bộ nhớ khác; vì vậy không nên tự tạo ma trận $n\times n$ cho toàn bộ bài toán. Chương trình sử dụng DSU và lưu nhãn ở mỗi mức để tránh lưu ma trận kề đầy đủ, nhưng API nearest neighbor vẫn có bộ nhớ tạm nội bộ cần kiểm tra khi tăng kích thước.
+
+Đối với bước Algorithm 2 yêu cầu $k$, việc tìm tất cả cặp cùng láng giềng trong chương trình được thực hiện trực tiếp, có thể tốn bộ nhớ/thời gian khi số cụm trung gian còn nhiều. Đây là sự đánh đổi có chủ ý: cách viết rõ ràng thuận tiện cho mục tiêu học thuật và kiểm thử, không phải triển khai tối ưu cho production. Một hướng nâng cấp là sử dụng cấu trúc truy xuất cạnh tinh gọn hơn, giới hạn bộ nhớ theo từng nhóm gần nhau và đo thông lượng thực tế.
+
+Việc mở rộng đồ án không đơn thuần là thay nearest-neighbor brute bằng ANN. Cần đảm bảo kết quả được tái lập trong những điều kiện có tie, lựa chọn siêu tham số thư viện ANN và seed cố định. Khác biệt nhỏ ở chỉ số láng giềng có thể làm các thành phần liên thông khác đi sau phép bắc cầu, đặc biệt khi dữ liệu có nhóm nối bằng những cầu hẹp. Vì vậy nên công bố đồng thời chất lượng clustering, thời gian, bộ nhớ đỉnh và độ ổn định đầu ra khi chuyển giữa tìm kiếm chính xác và gần đúng, thay vì chỉ báo tốc độ.
+
+
+\subsection{Mice Protein: đối chiếu dữ liệu thật và mã tác giả}
+\label{sec:micevalidation}
+\subsubsection{Vì sao thử lại Mice Protein?}
+Wine và Digits giúp kiểm tra cách cài đặt, nhưng vẫn là dữ liệu thay thế. Vì vậy nhóm tải bộ \emph{Mice Protein} công khai từ UCI để có một phép thử gần hơn với Table 2 và Figure 3 của bài báo FINCH~\cite{finch}. File có 1.080 dòng và 77 thuộc tính protein. Nhóm kiểm tra trực tiếp giá trị thiếu: 552 dòng đủ dữ liệu, 528 dòng thiếu ít nhất một thuộc tính, tổng cộng 1.396 ô trống. Đặc biệt, ba dòng có chỉ số 987, 988 và 989 (đếm từ 0) đều thiếu đến 43 thuộc tính. Nếu chỉ bỏ ba dòng này thì còn đúng 1.077 mẫu, trùng số lượng nêu trong bài báo. \emph{Đó là một giả thuyết tiền xử lý hợp lý, không phải bằng chứng tác giả đã bỏ đúng ba dòng đó.}
+
+Thử nghiệm đầu tiên giữ đủ 1.080 mẫu, điền trung vị và chuẩn hóa StandardScaler. Chế độ FINCH tự chọn bằng silhouette tạo 338 cụm (NMI .5266), trong khi dữ liệu có tám nhóm được gán nhãn. Khi yêu cầu tám cụm, NMI chỉ còn .2283. K-Means và Ward được cho trước $k=8$ đạt NMI .2498 và .2835. Vì hai thuật toán đối chứng biết $k$ còn FINCH auto không biết, nhóm không xem đây là bảng thắng--thua tuyệt đối. Điều cần rút ra là \emph{mức phân hoạch được chọn} quan trọng không kém phần tạo hierarchy.
+
+\subsubsection{Loại ba mẫu thiếu nhiều và thử bốn cách xử lý}
+Để cô lập tác động tiền xử lý, nhóm tạo bản 1.077 mẫu nói trên và thử điền giá trị thiếu bằng trung bình/trung vị, có hoặc không chuẩn hóa. Tất cả phép thử đều dùng khoảng cách cosine, không dùng nhãn thật để xây cụm. Kết quả trong Bảng~\ref{tab:micepre} lấy từ \texttt{results/mice\_preprocessing\_check.csv}. Các cấu hình có số cấp cuối khác nhau vì cơ chế gộp phụ thuộc vị trí láng giềng gần nhất.
+
+\begin{table}[!t]\centering
+\caption{Mice 1.077 mẫu: cấp đầu, cấp hai và cấp cuối từ FINCH tự viết. Số trong ngoặc là NMI, không phải độ chính xác phân loại.}\label{tab:micepre}
+\scriptsize\begin{tabular}{@{}p{22mm}rrr@{}}\toprule
+Tiền xử lý & Level 1 & Level 2 & Cấp cuối\\\midrule
+Median + raw & 351 (.523) & 105 (.604) & 2 (.223)\\
+Median + Z-score & 344 (.526) & 114 (.600) & 2 (.075)\\
+Mean + Z-score & 344 (.526) & 114 (.602) & 8 (.288)\\
+Median + MinMax & 350 (.525) & 113 (.605) & 5 (.428)\\\bottomrule
+\end{tabular}
+\end{table}
+
+Ví dụ, cấu hình \emph{median raw} đi qua các cấp $351\to105\to23\to5\to2$, còn bài báo mô tả $351\to106\to24\to8\to4\to3$ trên Mice. Trùng 351 cụm ở cấp đầu là một dấu hiệu thú vị, nhưng không chứng minh các cấp sau tương đương. Đặc biệt, NMI ở cấp hai xấp xỉ .60 có được khi mô hình còn trên 100 cụm, nên không thể lấy điểm này đối chiếu trực tiếp với NMI .5164 của bài báo tại tám cụm.
+
+\subsubsection{Thực nghiệm thứ hai: diễn tiến phân cấp trên Mice}
+Bài báo báo cáo riêng đường đi của FINCH trên Mice trong Figure 3: sáu mức có lần lượt $351,106,24,8,4,3$ cụm~\cite{finch}. Nhóm tái hiện thực nghiệm này trên cùng nguồn dữ liệu với 1.077 mẫu, loại các hàng thiếu hơn năm thuộc tính, điền trung vị, chuẩn hóa Z-score và dùng cosine. Nhãn lớp chỉ được dùng để tính độ đo sau khi phân cụm. Bảng~\ref{tab:micehierarchy} đặt số cụm của bài báo cạnh số cụm và chất lượng từng mức do nhóm đo được.
+
+\begin{table}[!t]\centering
+\caption{Tái hiện đường đi phân cấp Mice (Figure 3). NMI, ARI và ACC của nhóm được tính sau phân cụm; số cụm của bài báo lấy từ mô tả Figure 3.}\label{tab:micehierarchy}
+\scriptsize\begin{tabular}{@{}rrrrrr@{}}\toprule
+Mức & $k$ bài báo & $k$ nhóm & NMI nhóm & ARI nhóm & ACC nhóm\\\midrule
+1 & 351 & 344 & .5258 & .0301 & .0409\\
+2 & 106 & 114 & .6001 & .1162 & .1161\\
+3 & 24 & 33 & .4930 & .1787 & .2414\\
+4 & 8 & 8 & .2696 & .1107 & .3389\\
+5 & 4 & 2 & .0754 & .0451 & .2145\\
+6 & 3 & --- & --- & --- & ---\\\bottomrule
+\end{tabular}
+\end{table}
+
+Thí nghiệm này kiểm tra toàn bộ diễn tiến phân cấp đã công bố, thay vì chỉ so sánh một điểm NMI tại $k=8$. Kết quả nhóm đi theo $344\to114\to33\to8\to2$ cụm; chỉ mức bốn trùng số cụm với bài báo. Tại $k=8$, NMI của nhóm là .2696 so với .5164 được công bố. Chênh lệch này được giữ lại và phân tích, không quy thành sai số tái hiện cùng giao thức vì cách xử lý dữ liệu/đặc trưng của tác giả chưa được xác minh. Đối chiếu với gói tham chiếu ở phần sau xác nhận mã nhóm tạo đúng các phân hoạch của gói trên những đầu vào nhóm đã thử; nó không chứng minh tiền xử lý hai nghiên cứu giống nhau.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=.98\columnwidth]{mice_preprocess_levels.png}
+\caption{Các đường NMI theo cấp FINCH từ bốn tiền xử lý của nhóm; đường nét đứt là điểm công bố tại $k=8$, chỉ dùng làm mốc tham khảo, không phải cùng giao thức.}\label{fig:micepre}
+\end{figure}
+Hình~\ref{fig:micepre} minh họa ảnh hưởng của tiền xử lý đến NMI trên Mice.
+
+
+\subsubsection{Kiểm chứng mã tự viết với FINCH tham chiếu}
+Để tách lỗi code khỏi khác biệt dữ liệu, nhóm cài \texttt{finch-clust==0.2.3} từ nguồn tham chiếu~\cite{finchcode}, chạy cùng ma trận và cosine, sau đó so nhãn của \texttt{src/finch.py} với nhãn do gói tham chiếu tạo. NMI và số cụm ở từng cấp giống nhau trên cả hai cấu hình \emph{median raw} và \emph{median standard}. Nhóm kiểm tra thêm \emph{Adjusted Rand Index giữa hai phân hoạch} (không phải ARI so với nhãn lớp): cả mười cấp đều có ARI bằng $1.000000$, như Bảng~\ref{tab:mouseari}. Đây là chứng cứ mạnh rằng \emph{phần dựng phân cấp} của nhóm cho cùng cách chia mẫu ở những cấu hình đã thử, dù số nhãn cụm có thể bị hoán vị.
+
+\begin{table}[!t]\centering
+\caption{Đối chiếu mã Group\_9 với gói FINCH tham chiếu, dùng ARI giữa \emph{hai bộ nhãn phân cụm}.}\label{tab:mouseari}
+\scriptsize\begin{tabular}{@{}lcc@{}}\toprule
+Cấu hình & Số cấp so sánh & ARI mọi cấp\\\midrule
+Median raw, cosine & 5 & 1.000000\\
+Median StandardScaler, cosine & 5 & 1.000000\\\bottomrule
+\end{tabular}
+\end{table}
+
+Phép kiểm chứng này xác nhận hai cài đặt tạo cùng các phân hoạch phân cấp ở mười cấp được so sánh; với \emph{median standard}, cấp thứ tư có đúng tám cụm và NMI .2696 ở cả hai cài đặt. So với mốc công bố .5164, chênh lệch mô tả là $-0.2468$ NMI, tương đương $-47.79\%$ tương đối. Đây \emph{không phải sai số tái hiện cùng giao thức}: cách xử lý thiếu, chuẩn hóa và đặc trưng đầu vào của tác giả chưa được xác minh trùng khớp. Không quy chênh lệch này cho lỗi cài đặt khi phân hoạch của hai implementation đã khớp.
+
+\subsubsection{Bài học từ chênh lệch với nghiên cứu 2019}
+Kết quả này dẫn tới ba nhận định. Thứ nhất, bộ Mice từ UCI thực sự có giá trị thiếu; quyết định bỏ mẫu và cách điền trống có thể thay đổi thứ tự hàng xóm. Thứ hai, FINCH tạo \emph{một dãy} phân hoạch: silhouette có thể chọn mức rất mịn (338 cụm) trong khi bài báo trình bày nghiệm tám cụm; hai chính sách khác nhau không nên so chỉ qua NMI. Thứ ba, cùng số mẫu và cùng tên dữ liệu vẫn chưa đảm bảo cách chuẩn hóa, chọn đặc trưng và xử lý trường hợp đồng khoảng cách giống hệt tác giả. Vì vậy nhóm báo cáo chênh lệch NMI như một đối chiếu số học có giới hạn, không gọi là phần trăm sai số tái hiện chính thức. Hiện có thể kết luận chắc nhất rằng mã dựng phân cấp đã qua phép đối chiếu tham chiếu và chất lượng trên Mice còn nhạy với tiền xử lý. Toàn bộ số liệu kiểm chứng được lưu ở \texttt{results/mice\_reference\_comparison.csv} và \texttt{results/mice\_implementation\_validation.csv}.
+
+
+\subsection{MNIST-10k: đánh giá trên dữ liệu ảnh thực}
+\label{sec:mnist10k}
+Bộ MNIST-10k trong thí nghiệm gồm 10.000 ảnh thuộc mười lớp, mỗi ảnh biểu diễn bằng vector 784 giá trị pixel gốc. Nhóm chạy cùng đầu vào cho FINCH tự động, FINCH có trước số cụm đích và hai thuật toán đối chứng. Nhãn thật chỉ dùng để đánh giá và để cung cấp $k=10$ cho các cấu hình ghi rõ \emph{oracle}. Bảng~\ref{tab:mnist10k} lấy trực tiếp từ lượt chạy ngày 7/11/2026 và ghi cả số cụm đầu ra để tránh việc chỉ so sánh NMI.
+
+\begin{table}[!t]
+\caption{MNIST-10k (pixel thô, 784 chiều, 10.000 mẫu): kết quả thực nghiệm đo được.}
+\label{tab:mnist10k}
+\centering\scriptsize
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Phương pháp & $\hat{k}$ & NMI & ARI & ACC \\ \midrule
+FINCH auto (silhouette) & 4 & .5879 & .3170 & .4045 \\
+FINCH ($k=10$, oracle) & 10 & .7005 & .4741 & .5245 \\
+K-Means ($k=10$) & 10 & .5017 & .3791 & .5374 \\
+Ward ($k=10$) & 10 & .7114 & .6063 & .6948 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+FINCH tự động chọn bốn cụm, ít hơn mười lớp thật; việc cung cấp trước $k=10$ giúp NMI tăng từ 0,5879 lên 0,7005, nhưng đây là hai chế độ có lượng thông tin đầu vào khác nhau. Trong cùng thiết lập, Ward có NMI và ARI cao hơn FINCH oracle; FINCH oracle nhỉnh hơn K-Means theo NMI nhưng thấp hơn về ACC. Kết quả gốc của Sarfraz và cộng sự báo cáo NMI 97,55\% ở một giao thức sử dụng đặc trưng khác~\cite{finch}. Vì đặc trưng pixel thô không tương đương CNN features, khoảng cách với điểm công bố không thể được quy kết riêng cho thuật toán FINCH hoặc dùng như sai số tái hiện cùng điều kiện. Đây là thí nghiệm thực tế bổ sung cho kết quả Mice và các khảo sát dữ liệu thay thế.
+
+
+\subsection{Đối chiếu các nhóm thực nghiệm của bài báo}
+\label{sec:fullscope}
+Để khảo sát phạm vi ứng dụng của FINCH bên cạnh các thí nghiệm dữ liệu thực, nhóm khảo sát thêm các câu hỏi tương tự Bảng~2--6 của Sarfraz và cộng sự~\cite{finch}: so sánh chất lượng, dữ liệu khuôn mặt, tăng quy mô, thời gian và nhãn giả. Những phép thử này thay đổi dữ liệu, kích thước hoặc đặc trưng nên được phân loại là \emph{thí nghiệm tương tự}, không phải phép tái hiện cùng giao thức. Kết quả gốc được lưu riêng trong \texttt{00\_paper\_reference\_NMI.csv}; chỉ báo cáo chênh lệch số học khi cùng metric, nhưng luôn ghi rõ nếu giao thức chưa tương đương. Không lấy điểm từ Wine/Digits để gọi là độ lệch so với Mice/MNIST.
+
+\subsubsection{Đối chiếu nhóm thí nghiệm Bảng 2: chất lượng phân cụm}
+Đối với Wine, dữ liệu gồm 178 mẫu và 13 thuộc tính; Digits có 1.797 mẫu và 64 chiều. Chúng tôi chuẩn hóa từng thuộc tính bằng trung bình và độ lệch chuẩn trên toàn dữ liệu vì đây là bài toán phân cụm không chia train/test. Hai thuật toán đối chứng K-Means và Ward được \emph{cung cấp số lớp thật} $k$; FINCH ở chế độ \emph{auto} không dùng nhãn thật, chọn mức theo silhouette trên một tập con cố định. Vì thế, tính công bằng chỉ là dùng chung đầu vào và cùng độ đo, \emph{không} có nghĩa mọi phương pháp có cùng lượng tri thức về $k$.
+
+\begin{table}[!t]\centering
+\caption{Bảng 2 analogue: NMI, ARI và ACC từ chạy lại trên dữ liệu thay thế, không phải điểm trong FINCH 2019.}\label{tab:fulltwo}
+\scriptsize\begin{tabular}{@{}llrrr@{}}\toprule
+Dữ liệu & Phương pháp & NMI & ARI & ACC\\\midrule
+Wine & FINCH auto & .709 & .726 & .904\\
+Wine & K-Means, oracle $k$ & .876 & .897 & .966\\
+Wine & Ward, oracle $k$ & .786 & .790 & .927\\
+Digits & FINCH auto & .777 & .632 & .644\\
+Digits & Ward, oracle $k$ & .796 & .664 & .745\\
+Digits & K-Means, oracle $k$ & .628 & .475 & .605\\\bottomrule
+\end{tabular}\end{table}
+Kết quả trong Bảng~\ref{tab:fulltwo} cho thấy FINCH không tự động vượt mọi phương pháp: trên Wine, K-Means đạt NMI cao hơn FINCH khoảng $0.167$; trên Digits, FINCH đạt NMI nhỉnh hơn K-Means nhưng thấp hơn Ward. Ở Digits, FINCH auto chọn $19$ cụm khi có $10$ lớp thật. NMI vẫn khá cao vì mỗi cụm con có thể khá thuần, nhưng ACC một--một giảm do các lớp thật bị chia thành nhiều nhóm; đây là lý do cần đọc \emph{cả ba} chỉ số và số cụm, không chỉ NMI. Chế độ FINCH \emph{oracle} cũng không đảm bảo cao hơn auto: ép về 10 cụm có thể làm mất các phân biệt mà biểu diễn đặc trưng đang giữ.
+
+\subsubsection{Đối chiếu Bảng 3: ảnh hưởng của kích thước và mất cân bằng lớp}
+Bài báo gốc dùng BBTs01 (199.346 mẫu) và BFs05 (206.254 mẫu), mỗi mẫu biểu diễn khuôn mặt bằng đặc trưng 2.048 chiều. Chúng tôi \emph{không có} đặc trưng và chú giải hai bộ dữ liệu này; thay vào đó tạo hai tập \emph{synthetic proxy} với tâm Gaussian 48 chiều, lấy cỡ lớp từ phân bố Dirichlet để gây mất cân bằng. Hai kích thước là $1.200$ và $1.600$, số lớp tương ứng năm và sáu, không phải quy mô tác giả.
+
+\begin{table}[!t]\centering
+\caption{Bảng 3 analogue: dữ liệu khuôn mặt \emph{giả lập}, điểm cao không chứng minh khả năng phân cụm khuôn mặt thật.}\label{tab:fullthree}
+\scriptsize\begin{tabular}{@{}lrrr@{}}\toprule
+Tập & NMI FINCH auto & $\hat{k}$ & NMI FINCH oracle\\\midrule
+Synthetic A, 1200 & 1.000 & 5 & 1.000\\
+Synthetic B, 1600 & .745 & 3 & 1.000\\\bottomrule
+\end{tabular}\end{table}
+Bảng~\ref{tab:fullthree} trình bày kết quả phân cụm trên dữ liệu khuôn mặt giả lập.
+
+Điểm hoàn hảo ở tập A phản ánh việc các tâm Gaussian được đặt cách xa nhau, \emph{không phải} phương pháp đã giải quyết được nhận diện khuôn mặt thực tế. Ở tập B, silhouette chọn ba thay vì sáu cụm dù cấu trúc sáu cụm có thể được lấy ra bằng chế độ oracle. Sự chênh lệch này cô lập một hạn chế quan trọng: FINCH có thể tạo ra một mức phân hoạch tốt nhưng không tự xác định chính xác \emph{mức nào} phù hợp với mục tiêu ứng dụng. Nhóm xem đây là hạn chế về \emph{chính sách chọn phân hoạch} chứ không quy hết lỗi cho phép tìm láng giềng.
+
+\subsubsection{Đối chiếu Bảng 4: kiểm tra tăng số mẫu}
+Bài báo gốc dùng MNIST 8,1 triệu mẫu, cả CNN features và pixels. Không thể suy diễn kết quả 8,1 triệu từ máy có bộ nhớ hạn chế. Thí nghiệm thay thế của nhóm lấy mẫu từ \texttt{load\_digits} có hoàn lại, thêm nhiễu Gaussian vào vector 64 chiều, so sánh $n=1.200$ và $n=2.400$. Các quan sát không độc lập hoàn toàn vì dữ liệu nguồn được lấy lại nhiều lần; cần ghi nhận tác động này đến láng giềng gần nhất. FINCH dùng tìm hàng xóm chính xác brute-force và vì vậy không mô phỏng được lợi thế approximate NN ở Bảng~4 gốc.
+
+\begin{table}[!t]\centering
+\caption{Bảng 4 analogue: DIGITS lấy mẫu có hoàn lại; chỉ dùng làm thử nghiệm tăng $n$.}\label{tab:fullfour}
+\scriptsize\begin{tabular}{@{}rrrrr@{}}\toprule
+$n$ & $\hat{k}$ auto & NMI auto & NMI oracle-$k$ & NMI Ward\\\midrule
+1200 & 13 & .801 & .741 & .647\\
+2400 & 731 & .517 & .402 & .709\\\bottomrule
+\end{tabular}\end{table}
+Bảng~\ref{tab:fullfour} cho thấy thay đổi về chất lượng và số cụm khi tăng số mẫu.
+
+Ở $n=2400$, mức chọn tự động sinh tới $731$ cụm, điểm NMI giảm từ $.801$ xuống $.517$. Đây là một kết quả \emph{không đẹp nhưng có ý nghĩa}: silhouette trên tập con có thể nghiêng về nghiệm phân mảnh quá mức, và số cụm auto không được bảo đảm ổn định theo kích thước hoặc cách tái lấy mẫu. Với hàng trăm cụm trên chỉ mười lớp thật, ACC cũng trở nên khó diễn giải nếu dùng phép ghép một--một; phép ghép Hungarian đúng công thức nhưng sẽ không thể ghép nhiều cụm vào cùng một lớp. Cần thử chính sách chọn mức thay thế và tránh báo cáo NMI một mình.
+
+\subsubsection{Đối chiếu Bảng 5: so thời gian thực thi}
+Nhóm dùng cùng máy, cùng phiên bản môi trường và cùng các tập con Digits để đo FINCH, K-Means và Ward ở $n\in\{150,300,600,1200\}$. Mỗi cấu hình lặp ba lần; CSV lưu mọi lần và báo cáo trung bình, độ lệch chuẩn. Thời gian FINCH tính \emph{cả} bước silhouette chọn mức, còn hai phương pháp đối chứng đã biết $k$; do đó phép đo phù hợp với so sánh \emph{pipeline theo chính sách đầu ra} hơn là chỉ so thân thuật toán. Môi trường khác các tác giả (Matlab/C++/Python khác nhau) nên không so trực tiếp mốc mili-giây trong Bảng~5 của bài báo.
+
+\begin{table}[!t]\centering
+\caption{Bảng 5 analogue: thời gian trung bình (giây, ba lần đo), một máy chạy thử.}\label{tab:fullfive}
+\scriptsize\begin{tabular}{@{}rccc@{}}\toprule
+$n$ & FINCH + chọn mức & K-Means & Ward\\\midrule
+150 & .015 & .013 & .001\\
+300 & .058 & .017 & .002\\
+600 & .035 & .042 & .012\\
+1200 & .102 & .023 & .041\\\bottomrule
+\end{tabular}\end{table}
+Bảng~\ref{tab:fullfive} tổng hợp thời gian chạy của các phương pháp trong cùng môi trường.
+
+Trong dải đã đo, Ward nhanh ở các kích thước nhỏ, trong khi thời gian FINCH và các đối chứng thay đổi theo quy mô và chi phí chọn mức. Kết quả tại $n=1200$ không cho thấy FINCH nhanh hơn Ward hoặc K-Means. Không nên ngoại suy tuyến tính cho hàng triệu mẫu từ bốn điểm đo này. Đặc biệt, union--find chỉ gần tuyến tính \emph{sau khi} có chỉ số láng giềng; tìm nearest neighbor chính xác brute force có thể có độ phức tạp bậc hai, trái với ấn tượng sai rằng toàn bộ FINCH luôn tuyến tính.
+
+\subsubsection{Đối chiếu Bảng 6: mô hình neural với nhãn giả}
+Theo hướng deep clustering, nhóm lấy nhãn phân cụm FINCH đầu tiên, huấn luyện MLP có hai tầng ẩn 64 và 32 nút để dự đoán \emph{nhãn giả} này, rồi lấy đặc trưng tầng ẩn cuối đưa vào FINCH lần hai. Trong suốt quá trình fit mạng neural, nhãn thật không được truy cập. Đây là \emph{một phiên bản minh họa} ý tưởng dùng nhãn cụm để học đặc trưng, không phải mô hình deep, bộ dữ liệu MNIST 70k/REUTERS/STL-10, hoặc tham số mà tác giả đã thực hiện.
+
+\begin{table}[!t]\centering
+\caption{Bảng 6 analogue: FINCH trước và sau học MLP nhãn giả trên Digits, không so trực tiếp điểm paper.}\label{tab:fullsix}
+\scriptsize\begin{tabular}{@{}lrrr@{}}\toprule
+Biểu diễn & NMI & ARI & ACC\\\midrule
+Vector Digits gốc, FINCH auto & .777 & .632 & .644\\
+MLP từ nhãn giả, FINCH auto & 0.746 & 0.557 & 0.517\\\bottomrule
+\end{tabular}\end{table}
+Bảng~\ref{tab:fullsix} so sánh kết quả trước và sau học đặc trưng bằng nhãn giả.
+
+Với giới hạn 300 vòng huấn luyện, NMI thay đổi từ 0.777 xuống 0.746, ARI từ 0.632 xuống 0.557, ACC từ 0.644 xuống 0.517. Kết quả một seed cho thấy học nhãn giả không bảo đảm cải thiện phân cụm. Đây là đối chứng trên Digits, không phải tái hiện trực tiếp Table 6 của bài báo.
+
+\subsubsection{Ablation đa hạt giống: kiểm tra kết luận không phụ thuộc may mắn}
+Khác phép thử một lần trước đây, nhóm tạo tám ma trận nhiễu độc lập (seed cố định) tại mỗi $\sigma\in\{0,.15,.3,.6\}$ trên Wine. Đây là thí nghiệm \emph{tự thiết kế} để khảo sát độ bền vững theo quan hệ láng giềng khi đặc trưng bị nhiễu, phù hợp yêu cầu ablation của môn học.
+
+\begin{table}[!t]\centering
+\caption{Ablation nhiều seed (Wine, tám lần mỗi mức): NMI trung bình và độ lệch chuẩn mẫu.}\label{tab:fullablate}
+\scriptsize\begin{tabular}{@{}rrrr@{}}\toprule
+$\sigma$ & NMI TB & SD (NMI) & Số cụm TB\\\midrule
+0.00 & .709 & .000 & 3.000\\
+0.15 & .696 & .087 & 2.625\\
+0.30 & .687 & .054 & 3.000\\
+0.60 & .616 & .092 & 3.000\\\bottomrule
+\end{tabular}\end{table}
+Bảng~\ref{tab:fullablate} trình bày độ biến thiên NMI theo mức nhiễu.
+
+Có xu hướng giảm NMI khi nhiễu mạnh hơn, nhưng độ lệch chuẩn đáng kể tại $\sigma=.15$ và $.6$; do đó chỉ nhìn một seed sẽ dẫn tới kết luận quá chắc chắn. Đặt cạnh thử nghiệm đổi centroid thành medoid và loại các cạnh không tương hỗ (phần trước), thí nghiệm này tách một giả thuyết cụ thể: chất lượng FINCH nhạy với \emph{thứ tự} của hàng xóm, chứ không chỉ khoảng cách tuyệt đối. Hướng tiếp theo nên đo tỷ lệ cạnh $(i,\kappa_i)$ bị thay đổi và so với độ ổn định ARI giữa các phân hoạch.
+
+\subsubsection{Mức độ tương đương giữa các giao thức}
+Các phép đo trong năm nhóm câu hỏi thực nghiệm của nghiên cứu gốc và các ablation bổ sung giúp kiểm tra hành vi FINCH trong nhiều điều kiện. Tuy nhiên, BBTs01/BFs05, MNIST 8,1 triệu mẫu và quy trình huấn luyện/trích đặc trưng CNN của công trình gốc chưa được tái hiện theo cùng giao thức; phần bổ sung sử dụng các vector MAT do tác giả phân phối. Vì vậy, các hàng dùng Wine/Digits, dữ liệu giả lập hoặc mô hình MLP nhỏ chỉ được diễn giải trong phạm vi chính thiết lập của nhóm. Điểm tham chiếu từ bài báo và điểm đo trên tập thay thế được lưu tách biệt; độ lệch tương đối không được tính khi đầu vào hoặc quy trình đánh giá không tương đương.
+
+
+\subsection{Kiểm tra lại kết luận bằng nhiều lần chạy}
+\label{sec:rigor}
+\subsubsection{Đổi láng giềng có thực sự làm đổi cụm?}
+Ở thí nghiệm trước, nhóm thêm nhiễu Gaussian vào Wine và thấy điểm số lên xuống. Nhưng chỉ nhìn NMI thì chưa trả lời được \emph{vì sao}. Vì FINCH tạo cụm từ láng giềng thứ nhất, nhóm kiểm tra thêm tỷ lệ các chỉ số láng giềng bị thay đổi. Cách thử như sau: giữ dữ liệu chuẩn hoá $X$, tạo $20$ ma trận nhiễu độc lập $Z_s$, rồi với mỗi hạt giống $s$ chạy cùng năm mức $\sigma$. Nhãn thật không tham gia tạo đồ thị; nó chỉ được dùng để chấm NMI và ARI sau cùng:
+\begin{equation}\label{eq:rigornoise}
+X_{s,\sigma}=X+\sigma Z_s, \quad
+q_{s,\sigma}=\frac{1}{n}\sum_{i=1}^n\mathbf{1}[\kappa_i(X_{s,\sigma})\ne\kappa_i(X)].
+\end{equation}
+Trong đó $q$ là phần mẫu bị đổi láng giềng thứ nhất so với dữ liệu sạch. Nhóm dùng một ma trận $Z_s$ cho mọi $\sigma$ trong cùng hạt giống để dễ so mức độ ảnh hưởng, nhưng đổi $Z_s$ giữa các hạt giống. Đây là \emph{ablation bổ sung tự thiết kế}, không phải thí nghiệm gốc của tác giả.
+
+\begin{table}[!t]\centering
+\caption{Wine: 20 lần ở mỗi mức nhiễu; NMI báo cáo trung bình $\pm$ độ lệch chuẩn. Tỷ lệ đổi NN và ARI so với phân hoạch sạch cũng được đo trực tiếp.}\label{tab:rigornoise}
+\scriptsize\begin{tabular}{@{}rccc@{}}\toprule
+$\sigma$ & NMI FINCH & Đổi NN & ARI vs sạch\\\midrule
+0.00 & $.709\pm.000$ & $0.0\%$ & $1.000$\\
+0.15 & $.746\pm.056$ & $35.1\%$ & $.845$\\
+0.30 & $.656\pm.110$ & $60.3\%$ & $.630$\\
+0.60 & $.572\pm.103$ & $85.1\%$ & $.523$\\
+1.00 & $.370\pm.078$ & $93.6\%$ & $.325$\\\bottomrule
+\end{tabular}\end{table}
+
+Từ Bảng~\ref{tab:rigornoise}, nhóm nhận thấy khi $\sigma$ tăng lên $1.0$, hơn $93\%$ mẫu đã đổi láng giềng. Đồng thời, ARI giữa phân hoạch nhiễu và phân hoạch sạch giảm xuống khoảng $.325$. Như vậy, ảnh hưởng của nhiễu không chỉ xuất hiện ở điểm NMI: \emph{đầu vào của quy tắc nối cụm đã thay đổi mạnh}. Ở $\sigma=.15$, NMI trung bình lại tăng từ $.709$ lên $.746$, nên không thể nói cứ thêm nhiễu là điểm sẽ giảm ngay. Việc lặp 20 lần giúp tránh dựa vào một seed may mắn. Kết quả là tương quan trên dữ liệu này; chưa đủ để kết luận mọi tập dữ liệu sẽ có cơ chế hệt như vậy.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=.97\columnwidth]{../results/rigorous/neighbor_stability.png}
+\caption{Biểu đồ tự tạo từ 100 lượt chạy Wine. Chất lượng phân cụm và độ ổn định đầu ra được đặt cạnh tỷ lệ đổi láng giềng.}\label{fig:rigorneighbors}
+\end{figure}
+Hình~\ref{fig:rigorneighbors} minh họa mối liên hệ giữa sự thay đổi láng giềng và độ ổn định phân cụm.
+
+
+\subsubsection{Cụm không cân bằng: thử một tình huống khó hơn}
+Hai bộ khuôn mặt giả lập cũ có tâm cụm khá xa, nên điểm số rất cao chưa cho thấy thuật toán xử lý dữ liệu khó ra sao. Nhóm bổ sung một bộ giả lập \emph{mất cân bằng}: bốn nhóm có $800,500,160,70$ mẫu trong không gian mười chiều. Sau đó thay khoảng cách giữa tâm cụm bằng ba mức $0.8,1.5,3.0$, mỗi mức năm seed. Mục đích là xem FINCH có còn tìm được các nhóm nhỏ khi những nhóm lớn che lấp chúng hay không. Bảng~\ref{tab:rigoroverlap} báo cáo trung bình NMI trên cùng dữ liệu, với hai đối chứng được cấp trước $k=4$; do đó K-Means và Ward có ưu thế về thông tin.
+
+\begin{table}[!t]\centering
+\caption{Cụm tổng hợp mất cân bằng: NMI trung bình theo độ tách tâm. K-Means và Ward được biết trước $k=4$.}\label{tab:rigoroverlap}
+\scriptsize\begin{tabular}{@{}rccc@{}}\toprule
+Độ tách & FINCH auto & K-Means oracle & Ward oracle\\\midrule
+0.8 & $.062$ & $.127$ & $.069$\\
+1.5 & $.237$ & $.398$ & $.299$\\
+3.0 & $.684$ & $.876$ & $.878$\\\bottomrule
+\end{tabular}\end{table}
+
+FINCH đạt NMI $.062$ ở mức chồng lấn nặng ($0.8$) và cũng không bằng hai đối chứng tại mức dễ ($3.0$). Điều này không có nghĩa FINCH nói chung kém hơn: bài toán cụ thể dùng các cụm Gaussian với kích thước rất lệch, còn hai thuật toán kia được biết số nhóm thật. Nhưng nó chỉ ra một điểm cần cảnh giác: FINCH không tự đảm bảo mức phân hoạch được chọn bằng silhouette là mức phản ánh đúng \emph{nhóm nhỏ}. Khi dùng trong dữ liệu khách hàng hay khuôn mặt, nhóm cho rằng cần kiểm tra phân bố kích thước cụm thay vì chỉ xem NMI tổng thể.
+
+\subsubsection{Lặp MLP và tách chi phí chọn mức}
+Với cùng kiến trúc và tối đa 300 vòng huấn luyện, nhóm lặp MLP trên ba seed 11, 23, 37 bằng nhãn giả FINCH, không dùng nhãn thật để fit. NMI trung bình sau MLP là 0.777810 (SD 0.010693), so với 0.777435 trên đặc trưng gốc. ARI trung bình là 0.634, ACC trung bình là 0.677. NMI trung bình gần như không đổi; chỉ ba seed nên chưa đủ để kết luận MLP cải thiện FINCH một cách ổn định.
+
+Một điểm khác là bảng tốc độ cũ tính FINCH \emph{cộng} bước chọn mức bằng silhouette, trong khi K-Means/Ward được nhập sẵn $k$. Nhóm chạy lại và tách riêng hai phần. Trong lần chạy Windows/Python 3.13.1 ngày 7/11/2026, tại $n=1400$ thời gian trung bình dựng hierarchy là khoảng $0.0599$ giây, còn cộng chọn mức là $0.0826$ giây (ba lần). Đây là số đo riêng của phiên chạy mới, không phải thời gian trong bài báo. Điều này không phải bằng chứng thuật toán FINCH luôn nhanh hơn: môi trường, số luồng, số đặc trưng và cách tìm hàng xóm có thể làm thứ tự thay đổi.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=.97\columnwidth]{../results/rigorous/fair_runtime_updated.png}
+\caption{Thời gian đo được trên cùng máy và cùng tập con Digits, mỗi điểm là trung bình ba lần. ``build only'' và ``build + silhouette'' là hai chi phí khác nhau.}\label{fig:rigortime}
+\end{figure}
+Hình~\ref{fig:rigortime} phân biệt thời gian dựng phân cấp và thời gian tính cả bước chọn mức.
+
+
+\subsubsection{Nhóm tự đánh giá độ tin cậy của kết quả}
+Nhóm xem các thí nghiệm bổ sung là phần \emph{kiểm tra lập luận}, không phải giấy chứng nhận rằng đã lặp lại số liệu của tác giả. Độ lệch tương đối so với bài báo chỉ có ý nghĩa khi dùng cùng tập dữ liệu, biểu diễn đặc trưng, cách chọn phân hoạch và độ đo. Wine/Digits, synthetic faces và MLP nhỏ của nhóm khác với giao thức được công bố nên cột sai lệch phần trăm tương ứng được giữ trống có chủ đích. Để đi xa hơn mức hiện tại, cần chạy các đặc trưng khuôn mặt và CNN gốc hoặc dữ liệu tương đương đủ sát, kiểm chứng trên máy nhóm, lưu toàn bộ thiết lập và kết quả để so sánh tái lập. Những giới hạn này xác định phạm vi diễn giải hợp lệ của các kết quả định lượng.
+
+
+% LOCAL_REPRO_BEGIN
+\subsection{Cập nhật tái hiện trên dữ liệu do tác giả phân phối}\label{sec:author-data}
+Để tách ảnh hưởng của tiền xử lý khỏi thuật toán, nhóm dùng các ma trận MAT do kho FINCH của tác giả phân phối (Mice: 1077 $\times$ 77; MNIST-10K: 10000 $\times$ 4096; STL-10: 13000 $\times$ 2048). Mã tự tải, xác minh kích thước, nhãn, SHA-256 và ghi revision; tệp MATLAB v7.3 được đọc qua h5py. Các kết quả cũ trên UCI và pixel thô vẫn là đối chứng, không thay thế kết quả cập nhật này. Cài đặt phân cụm độc lập, không gọi thư viện FINCH tác giả trong thực nghiệm mới.
+
+\begin{table}[!t]\centering\footnotesize
+\caption{Tái hiện Table 2 trên dữ liệu tác giả: NMI và chênh lệch tuyệt đối tính theo điểm phần trăm.}\label{tab:author-nmi}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}\toprule
+Dataset & Gốc & Nhóm & Lệch & Chọn mức \\\midrule
+Mice Protein & 51.64 & 51.4653 & 0.1747 & Tự nhiên \\
+MNIST-10K & 97.55 & 97.5464 & 0.0036 & Oracle \\
+STL-10 & 85.05 & 85.0430 & 0.0070 & Tự nhiên \\
+\bottomrule\end{tabular}\end{table}
+
+Với Mice, nhóm bổ sung biến thể giới hạn khoảng cách của mã MATLAB lịch sử: ngưỡng là khoảng cách lớn nhất trong các cạnh ở mức đầu, các cạnh ở mức tiếp theo vượt ngưỡng bị loại. Ngưỡng được tính từ dữ liệu, không từ nhãn thật. Biến thể được chọn sau khi quan sát sai lệch của bản không cắt cạnh, nên đây là đối chiếu giao thức hậu nghiệm, không phải một đánh giá độc lập đã đăng ký trước. MNIST-10K và STL-10 giữ giao thức không cắt cạnh; MNIST dùng $k=10$ được cung cấp trước (oracle), STL-10 có mức tự nhiên $k=10$.
+
+Figure 3 trên Mice: chuỗi số cụm nhóm là $351\to106\to24\to8\to4\to3$, tham chiếu $351\to106\to24\to8\to4\to3$. STL-10 là kiểm tra phân cấp bổ sung: nhóm $2061\to177\to37\to10\to2$, tham chiếu $2061\to177\to37\to10\to2$. Trùng số cụm không chứng minh trùng mọi nhãn phân hoạch. Chênh lệch NMI còn lại có thể liên quan đến chi tiết triển khai hoặc xử lý đồng khoảng cách, chưa được xác minh.
+
+Hai notebook 15 và 16 đọc dữ liệu tự động và tái tạo các bảng CSV trong \texttt{results/paper\_reproduction/}; phiên chạy cập nhật có 17 kiểm thử thành công. Liên kết W\&B và Molab/Colab cho hai notebook mới chưa được công bố.
+% LOCAL_REPRO_END
+
+\section{Kết luận}
+Nhóm hiện thực độc lập FINCH, kiểm chứng thành phần liên thông và phân cấp bằng 17 kiểm thử. Trên dữ liệu tác giả, NMI của Mice, MNIST-10K và STL-10 lần lượt đạt 51.47\%, 97.55\% và 85.04\%. Mice sử dụng giới hạn khoảng cách lịch sử; MNIST biết trước $k=10$; STL-10 dùng mức tự nhiên. Chuỗi số cụm Mice khớp Figure 3, nhưng NMI vẫn có sai lệch. Các kết quả UCI/pixel thô, ablation và nhiều seed là đối chứng về độ nhạy với tiền xử lý, nhiễu và chính sách chọn mức.
+
+Giới hạn còn lại là chưa tái hiện toàn bộ Tables 3--6, đặc biệt quy trình trích đặc trưng, tập khuôn mặt và quy mô lớn. Cần kiểm chứng thêm cách xử lý đồng khoảng cách và đánh giá biến thể giới hạn khoảng cách trên dữ liệu khác; không suy ra mọi phân hoạch giống hệt chỉ từ NMI hoặc số cụm.
+
+\begin{thebibliography}{11}
+\bibitem{finch} M. S. Sarfraz, V. Sharma, and R. Stiefelhagen, ``Efficient Parameter-Free Clustering Using First Neighbor Relations,'' in \emph{Proc. IEEE/CVF CVPR}, 2019, pp. 8934--8943.
+\bibitem{jain} A. K. Jain, ``Data clustering: 50 years beyond K-means,'' \emph{Pattern Recognition Letters}, vol. 31, no. 8, pp. 651--666, 2010.
+\bibitem{lloyd} S. Lloyd, ``Least squares quantization in PCM,'' \emph{IEEE Transactions on Information Theory}, vol. 28, no. 2, pp. 129--137, 1982.
+\bibitem{ward} J. H. Ward Jr., ``Hierarchical grouping to optimize an objective function,'' \emph{Journal of the American Statistical Association}, vol. 58, no. 301, pp. 236--244, 1963.
+\bibitem{mullner} D. M\"ullner, ``Modern hierarchical, agglomerative clustering algorithms,'' \emph{arXiv:1109.2378}, 2011.
+\bibitem{vonluxburg} U. von Luxburg, ``A tutorial on spectral clustering,'' \emph{Statistics and Computing}, vol. 17, pp. 395--416, 2007.
+\bibitem{kuhn} H. W. Kuhn, ``The Hungarian method for the assignment problem,'' \emph{Naval Research Logistics Quarterly}, vol. 2, pp. 83--97, 1955.
+\bibitem{hubert} L. Hubert and P. Arabie, ``Comparing partitions,'' \emph{Journal of Classification}, vol. 2, pp. 193--218, 1985.
+\bibitem{strehl} A. Strehl and J. Ghosh, ``Cluster ensembles---a knowledge reuse framework for combining multiple partitions,'' \emph{JMLR}, vol. 3, pp. 583--617, 2002.
+\bibitem{rousseeuw} P. J. Rousseeuw, ``Silhouettes: A graphical aid to the interpretation and validation of cluster analysis,'' \emph{Journal of Computational and Applied Mathematics}, vol. 20, pp. 53--65, 1987.
+\bibitem{finchcode} M. S. Sarfraz, \emph{FINCH reference package}, version 0.2.3. [Online]. Available: \url{https://github.com/ssarfraz/FINCH-Clustering}.
+\end{thebibliography}
+\end{document}

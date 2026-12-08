@@ -1,0 +1,5 @@
+dataset,method,n,d,true_k,pred_k,runtime_seconds,ACC,NMI,ARI,Silhouette,DBI,CH,paper_FINCH_NMI_percent,verified_relative_error_percent,same_paper_protocol_verified,feature_caveat
+mice,FINCH_auto_silhouette,1080,77,8,338,0.1456,0.04722222222222222,0.5265569559819104,0.03164983733902872,0.26745333044624925,1.0525711858179878,31.540112607766417,51.64,,False,"UCI median-imputed, standardized (may differ from authors)"
+mice,FINCH_refine_to_true_k_oracle,1080,77,8,8,0.2204,0.27037037037037037,0.22828579998859444,0.038002383186798445,-0.003965357903025455,1.7465660228955877,46.468075517960365,51.64,,False,"UCI median-imputed, standardized (may differ from authors)"
+mice,KMeans_true_k,1080,77,8,8,0.0667,0.2972222222222222,0.24979895629543358,0.12844090681691653,0.12428094730566526,1.8533468205053047,113.90487245691658,51.64,,False,"UCI median-imputed, standardized (may differ from authors)"
+mice,Agglomerative_Ward_true_k,1080,77,8,8,0.0822,0.3101851851851852,0.28348764834857865,0.13478572467110086,0.09789669932982249,1.9988020359507042,92.9195665703705,51.64,,False,"UCI median-imputed, standardized (may differ from authors)"

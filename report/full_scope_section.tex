@@ -1,0 +1,86 @@
+\section{Thí nghiệm bổ sung ngoài phạm vi tái hiện cốt lõi}
+\label{sec:fullscope}
+Để mở rộng phân tích sau thực nghiệm Mice cốt lõi, nhóm khảo sát thêm các câu hỏi tương tự Bảng~2--6 của Sarfraz và cộng sự~\cite{finch}: so sánh chất lượng, dữ liệu khuôn mặt, tăng quy mô, thời gian và nhãn giả. Những phép thử này thay đổi dữ liệu, kích thước hoặc đặc trưng nên là \emph{thí nghiệm bổ sung}, không phải phần tái hiện cốt lõi. Kết quả gốc được lưu riêng trong \texttt{00\_paper\_reference\_NMI.csv}; chỉ báo cáo chênh lệch số học khi cùng metric, nhưng luôn ghi rõ nếu giao thức chưa tương đương. Không lấy điểm từ Wine/Digits để gọi là độ lệch so với Mice/MNIST.
+
+\subsection{Đối chiếu nhóm thí nghiệm Bảng 2: chất lượng phân cụm}
+Đối với Wine, dữ liệu gồm 178 mẫu và 13 thuộc tính; Digits có 1.797 mẫu và 64 chiều. Chúng tôi chuẩn hóa từng thuộc tính bằng trung bình và độ lệch chuẩn trên toàn dữ liệu vì đây là bài toán phân cụm không chia train/test. Hai thuật toán đối chứng K-Means và Ward được \emph{cung cấp số lớp thật} $k$; FINCH ở chế độ \emph{auto} không dùng nhãn thật, chọn mức theo silhouette trên một tập con cố định. Vì thế, tính công bằng chỉ là dùng chung đầu vào và cùng độ đo, \emph{không} có nghĩa mọi phương pháp có cùng lượng tri thức về $k$.
+
+\begin{table}[!t]\centering
+\caption{Bảng 2 analogue: NMI, ARI và ACC từ chạy lại trên dữ liệu thay thế, không phải điểm trong FINCH 2019.}\label{tab:fulltwo}
+\scriptsize\begin{tabular}{@{}llrrr@{}}\toprule
+Dữ liệu & Phương pháp & NMI & ARI & ACC\\\midrule
+Wine & FINCH auto & .709 & .726 & .904\\
+Wine & K-Means, oracle $k$ & .876 & .897 & .966\\
+Wine & Ward, oracle $k$ & .786 & .790 & .927\\
+Digits & FINCH auto & .777 & .632 & .644\\
+Digits & Ward, oracle $k$ & .796 & .664 & .745\\
+Digits & K-Means, oracle $k$ & .628 & .475 & .605\\\bottomrule
+\end{tabular}\end{table}
+Kết quả trong Bảng~\ref{tab:fulltwo} cho thấy FINCH không tự động vượt mọi phương pháp: trên Wine, K-Means đạt NMI cao hơn FINCH khoảng $0.167$; trên Digits, FINCH đạt NMI nhỉnh hơn K-Means nhưng thấp hơn Ward. Ở Digits, FINCH auto chọn $19$ cụm khi có $10$ lớp thật. NMI vẫn khá cao vì mỗi cụm con có thể khá thuần, nhưng ACC một--một giảm do các lớp thật bị chia thành nhiều nhóm; đây là lý do cần đọc \emph{cả ba} chỉ số và số cụm, không chỉ NMI. Chế độ FINCH \emph{oracle} cũng không đảm bảo cao hơn auto: ép về 10 cụm có thể làm mất các phân biệt mà biểu diễn đặc trưng đang giữ.
+
+\subsection{Đối chiếu Bảng 3: ảnh hưởng của kích thước và mất cân bằng lớp}
+Bài báo gốc dùng BBTs01 (199.346 mẫu) và BFs05 (206.254 mẫu), mỗi mẫu biểu diễn khuôn mặt bằng đặc trưng 2.048 chiều. Chúng tôi \emph{không có} đặc trưng và chú giải hai bộ dữ liệu này; thay vào đó tạo hai tập \emph{synthetic proxy} với tâm Gaussian 48 chiều, lấy cỡ lớp từ phân bố Dirichlet để gây mất cân bằng. Hai kích thước là $1.200$ và $1.600$, số lớp tương ứng năm và sáu, không phải quy mô tác giả.
+
+\begin{table}[!t]\centering
+\caption{Bảng 3 analogue: dữ liệu khuôn mặt \emph{giả lập}, điểm cao không chứng minh khả năng phân cụm khuôn mặt thật.}\label{tab:fullthree}
+\scriptsize\begin{tabular}{@{}lrrr@{}}\toprule
+Tập & NMI FINCH auto & $\hat{k}$ & NMI FINCH oracle\\\midrule
+Synthetic A, 1200 & 1.000 & 5 & 1.000\\
+Synthetic B, 1600 & .745 & 3 & 1.000\\\bottomrule
+\end{tabular}\end{table}
+Điểm hoàn hảo ở tập A phản ánh việc các tâm Gaussian được đặt cách xa nhau, \emph{không phải} phương pháp đã giải quyết được nhận diện khuôn mặt thực tế. Ở tập B, silhouette chọn ba thay vì sáu cụm dù cấu trúc sáu cụm có thể được lấy ra bằng chế độ oracle. Sự chênh lệch này cô lập một hạn chế quan trọng: FINCH có thể tạo ra một mức phân hoạch tốt nhưng không tự xác định chính xác \emph{mức nào} phù hợp với mục tiêu ứng dụng. Nhóm xem đây là hạn chế về \emph{chính sách chọn phân hoạch} chứ không quy hết lỗi cho phép tìm láng giềng.
+
+\subsection{Đối chiếu Bảng 4: kiểm tra tăng số mẫu}
+Bài báo gốc dùng MNIST 8,1 triệu mẫu, cả CNN features và pixels. Không thể suy diễn kết quả 8,1 triệu từ máy có bộ nhớ hạn chế. Thí nghiệm thay thế của nhóm lấy mẫu từ \texttt{load\_digits} có hoàn lại, thêm nhiễu Gaussian vào vector 64 chiều, so sánh $n=1.200$ và $n=2.400$. Các quan sát không độc lập hoàn toàn vì dữ liệu nguồn được lấy lại nhiều lần; cần ghi nhận tác động này đến láng giềng gần nhất. FINCH dùng tìm hàng xóm chính xác brute-force và vì vậy không mô phỏng được lợi thế approximate NN ở Bảng~4 gốc.
+
+\begin{table}[!t]\centering
+\caption{Bảng 4 analogue: DIGITS lấy mẫu có hoàn lại; chỉ dùng làm thử nghiệm tăng $n$.}\label{tab:fullfour}
+\scriptsize\begin{tabular}{@{}rrrrr@{}}\toprule
+$n$ & $\hat{k}$ auto & NMI auto & NMI oracle-$k$ & NMI Ward\\\midrule
+1200 & 13 & .801 & .741 & .647\\
+2400 & 731 & .517 & .402 & .709\\\bottomrule
+\end{tabular}\end{table}
+Ở $n=2400$, mức chọn tự động sinh tới $731$ cụm, điểm NMI giảm từ $.801$ xuống $.517$. Đây là một kết quả \emph{không đẹp nhưng có ý nghĩa}: silhouette trên tập con có thể nghiêng về nghiệm phân mảnh quá mức, và số cụm auto không được bảo đảm ổn định theo kích thước hoặc cách tái lấy mẫu. Với hàng trăm cụm trên chỉ mười lớp thật, ACC cũng trở nên khó diễn giải nếu dùng phép ghép một--một; phép ghép Hungarian đúng công thức nhưng sẽ không thể ghép nhiều cụm vào cùng một lớp. Cần thử chính sách chọn mức thay thế và tránh báo cáo NMI một mình.
+
+\subsection{Đối chiếu Bảng 5: so thời gian thực thi}
+Nhóm dùng cùng máy, cùng phiên bản môi trường và cùng các tập con Digits để đo FINCH, K-Means và Ward ở $n\in\{150,300,600,1200\}$. Mỗi cấu hình lặp ba lần; CSV lưu mọi lần và báo cáo trung bình, độ lệch chuẩn. Thời gian FINCH tính \emph{cả} bước silhouette chọn mức, còn hai phương pháp đối chứng đã biết $k$; do đó phép đo phù hợp với so sánh \emph{pipeline theo chính sách đầu ra} hơn là chỉ so thân thuật toán. Môi trường khác các tác giả (Matlab/C++/Python khác nhau) nên không so trực tiếp mốc mili-giây trong Bảng~5 của bài báo.
+
+\begin{table}[!t]\centering
+\caption{Bảng 5 analogue: thời gian trung bình (giây, ba lần đo), một máy chạy thử.}\label{tab:fullfive}
+\scriptsize\begin{tabular}{@{}rccc@{}}\toprule
+$n$ & FINCH + chọn mức & K-Means & Ward\\\midrule
+150 & .028 & .021 & .002\\
+300 & .044 & .027 & .005\\
+600 & .050 & .042 & .019\\
+1200 & .133 & .095 & .070\\\bottomrule
+\end{tabular}\end{table}
+Trên mẫu nhỏ, Ward có lợi thế rõ ràng; khi tăng $n$ tới $1200$, khoảng cách giữa Ward và FINCH thu hẹp. Không nên ngoại suy tuyến tính cho hàng triệu mẫu từ bốn điểm đo này. Đặc biệt, union--find chỉ gần tuyến tính \emph{sau khi} có chỉ số láng giềng; tìm nearest neighbor chính xác brute force có thể có độ phức tạp bậc hai, trái với ấn tượng sai rằng toàn bộ FINCH luôn tuyến tính.
+
+\subsection{Đối chiếu Bảng 6: mô hình neural với nhãn giả}
+Theo hướng deep clustering, nhóm lấy nhãn phân cụm FINCH đầu tiên, huấn luyện MLP có hai tầng ẩn 64 và 32 nút để dự đoán \emph{nhãn giả} này, rồi lấy đặc trưng tầng ẩn cuối đưa vào FINCH lần hai. Trong suốt quá trình fit mạng neural, nhãn thật không được truy cập. Đây là \emph{một phiên bản minh họa} ý tưởng dùng nhãn cụm để học đặc trưng, không phải mô hình deep, bộ dữ liệu MNIST 70k/REUTERS/STL-10, hoặc tham số mà tác giả đã thực hiện.
+
+\begin{table}[!t]\centering
+\caption{Bảng 6 analogue: FINCH trước và sau học MLP nhãn giả trên Digits, không so trực tiếp điểm paper.}\label{tab:fullsix}
+\scriptsize\begin{tabular}{@{}lrrr@{}}\toprule
+Biểu diễn & NMI & ARI & ACC\\\midrule
+Vector Digits gốc, FINCH auto & .777 & .632 & .644\\
+MLP từ nhãn giả, FINCH auto & 0.746 & 0.557 & 0.517\\\bottomrule
+\end{tabular}\end{table}
+Với giới hạn 300 vòng huấn luyện, NMI thay đổi từ 0.777 xuống 0.746, ARI từ 0.632 xuống 0.557, ACC từ 0.644 xuống 0.517. Kết quả một seed cho thấy học nhãn giả không bảo đảm cải thiện phân cụm. Đây là đối chứng trên Digits, không phải tái hiện trực tiếp Table 6 của bài báo.
+
+\subsection{Ablation đa hạt giống: kiểm tra kết luận không phụ thuộc may mắn}
+Khác phép thử một lần trước đây, nhóm tạo tám ma trận nhiễu độc lập (seed cố định) tại mỗi $\sigma\in\{0,.15,.3,.6\}$ trên Wine. Đây là thí nghiệm \emph{tự thiết kế} để khảo sát độ bền vững theo quan hệ láng giềng khi đặc trưng bị nhiễu, phù hợp yêu cầu ablation của môn học.
+
+\begin{table}[!t]\centering
+\caption{Ablation nhiều seed (Wine, tám lần mỗi mức): NMI trung bình và độ lệch chuẩn mẫu.}\label{tab:fullablate}
+\scriptsize\begin{tabular}{@{}rrrr@{}}\toprule
+$\sigma$ & NMI TB & SD (NMI) & Số cụm TB\\\midrule
+0.00 & .709 & .000 & 3.000\\
+0.15 & .696 & .087 & 2.625\\
+0.30 & .687 & .054 & 3.000\\
+0.60 & .616 & .092 & 3.000\\\bottomrule
+\end{tabular}\end{table}
+Có xu hướng giảm NMI khi nhiễu mạnh hơn, nhưng độ lệch chuẩn đáng kể tại $\sigma=.15$ và $.6$; do đó chỉ nhìn một seed sẽ dẫn tới kết luận quá chắc chắn. Đặt cạnh thử nghiệm đổi centroid thành medoid và loại các cạnh không tương hỗ (phần trước), thí nghiệm này tách một giả thuyết cụ thể: chất lượng FINCH nhạy với \emph{thứ tự} của hàng xóm, chứ không chỉ khoảng cách tuyệt đối. Hướng tiếp theo nên đo tỷ lệ cạnh $(i,\kappa_i)$ bị thay đổi và so với độ ổn định ARI giữa các phân hoạch.
+
+\subsection{Đánh giá trung thực về mức độ hoàn thành}
+Nhóm đã tạo đủ mã và kết quả đo được cho \emph{năm nhóm câu hỏi thực nghiệm} của bài báo và các ablation bổ sung, nhưng chưa tái hiện đầy đủ Bảng~2--6 trên dữ liệu/đặc trưng gốc. BBTs01/BFs05, MNIST 8,1M và CNN pretrained theo bài gốc vẫn thiếu. Tệp kết quả gốc và kết quả thay thế được tách riêng, không tính sai số tương đối giữa hai giao thức khác nhau. Theo yêu cầu đồ án, chỉ khi có dữ liệu tương tự, mô tả giao thức đủ tương đương và tái hiện lại bảng số liệu thực sự thì mới nên dùng từ ``phạm vi đầy đủ'' mà không kèm giới hạn. Nhóm cần tiếp tục làm việc này trước khi nộp và kiểm chứng toàn bộ notebook bằng marimo Run All, W\&B public và Molab như rubric quy định.

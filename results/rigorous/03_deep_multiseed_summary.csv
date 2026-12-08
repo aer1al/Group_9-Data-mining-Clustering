@@ -1,0 +1,3 @@
+stage,NMI_mean,NMI_sd,ARI_mean,ACC_mean,k_pred_mean,runs
+original_features,0.77743492,,0.63160554,0.64440735,19.00000000,1
+pseudolabel_MLP,0.77780957,0.01069252,0.63407605,0.67705435,14.00000000,3

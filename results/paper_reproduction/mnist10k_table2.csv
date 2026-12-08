@@ -1,0 +1,2 @@
+dataset,n,d,k,selection,NMI_percent,paper_NMI_percent,absolute_gap_percentage_points,ARI,ACC_Hungarian_percent,source,revision,protocol
+mnist10k,10000,4096,10,"requested k (oracle), not natural partition",97.54639302938489,97.55,0.003606970615109617,0.9820276096076896,99.18,ssarfraz/FINCH-Clustering,3a69169586f23bcec4f420df167549567c07bf07,original independent FINCH (unpruned)

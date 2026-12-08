@@ -1,0 +1,63 @@
+
+\section{Mice Protein: đối chiếu dữ liệu thật và mã tác giả}
+\label{sec:micevalidation}
+\subsection{Vì sao thử lại Mice Protein?}
+Wine và Digits giúp kiểm tra cách cài đặt, nhưng vẫn là dữ liệu thay thế. Vì vậy nhóm tải bộ \emph{Mice Protein} công khai từ UCI để có một phép thử gần hơn với Table 2 và Figure 3 của bài báo FINCH~\cite{finch}. File có 1.080 dòng và 77 thuộc tính protein. Nhóm kiểm tra trực tiếp giá trị thiếu: 552 dòng đủ dữ liệu, 528 dòng thiếu ít nhất một thuộc tính, tổng cộng 1.396 ô trống. Đặc biệt, ba dòng có chỉ số 987, 988 và 989 (đếm từ 0) đều thiếu đến 43 thuộc tính. Nếu chỉ bỏ ba dòng này thì còn đúng 1.077 mẫu, trùng số lượng nêu trong bài báo. \emph{Đó là một giả thuyết tiền xử lý hợp lý, không phải bằng chứng tác giả đã bỏ đúng ba dòng đó.}
+
+Thử nghiệm đầu tiên giữ đủ 1.080 mẫu, điền trung vị và chuẩn hóa StandardScaler. Chế độ FINCH tự chọn bằng silhouette tạo 338 cụm (NMI .5266), trong khi dữ liệu có tám nhóm được gán nhãn. Khi yêu cầu tám cụm, NMI chỉ còn .2283. K-Means và Ward được cho trước $k=8$ đạt NMI .2498 và .2835. Vì hai thuật toán đối chứng biết $k$ còn FINCH auto không biết, nhóm không xem đây là bảng thắng--thua tuyệt đối. Điều cần rút ra là \emph{mức phân hoạch được chọn} quan trọng không kém phần tạo hierarchy.
+
+\subsection{Loại ba mẫu thiếu nhiều và thử bốn cách xử lý}
+Để cô lập tác động tiền xử lý, nhóm tạo bản 1.077 mẫu nói trên và thử điền giá trị thiếu bằng trung bình/trung vị, có hoặc không chuẩn hóa. Tất cả phép thử đều dùng khoảng cách cosine, không dùng nhãn thật để xây cụm. Kết quả trong Bảng~\ref{tab:micepre} lấy từ \texttt{results/mice\_preprocessing\_check.csv}. Các cấu hình có số cấp cuối khác nhau vì cơ chế gộp phụ thuộc vị trí láng giềng gần nhất.
+
+\begin{table}[!t]\centering
+\caption{Mice 1.077 mẫu: cấp đầu, cấp hai và cấp cuối từ FINCH tự viết. Số trong ngoặc là NMI, không phải độ chính xác phân loại.}\label{tab:micepre}
+\scriptsize\begin{tabular}{@{}p{22mm}rrr@{}}\toprule
+Tiền xử lý & Level 1 & Level 2 & Cấp cuối\\\midrule
+Median + raw & 351 (.523) & 105 (.604) & 2 (.223)\\
+Median + Z-score & 344 (.526) & 114 (.600) & 2 (.075)\\
+Mean + Z-score & 344 (.526) & 114 (.602) & 8 (.288)\\
+Median + MinMax & 350 (.525) & 113 (.605) & 5 (.428)\\\bottomrule
+\end{tabular}
+\end{table}
+
+Ví dụ, cấu hình \emph{median raw} đi qua các cấp $351\to105\to23\to5\to2$, còn bài báo mô tả $351\to106\to24\to8\to4\to3$ trên Mice. Trùng 351 cụm ở cấp đầu là một dấu hiệu thú vị, nhưng không chứng minh các cấp sau tương đương. Đặc biệt, NMI ở cấp hai xấp xỉ .60 có được khi mô hình còn trên 100 cụm, nên không thể lấy điểm này đối chiếu trực tiếp với NMI .5164 của bài báo tại tám cụm.
+
+\subsection{Thực nghiệm cốt lõi thứ hai: diễn tiến phân cấp trên Mice}
+Bài báo báo cáo riêng đường đi của FINCH trên Mice trong Figure 3: sáu mức có lần lượt $351,106,24,8,4,3$ cụm~\cite{finch}. Nhóm tái hiện thực nghiệm này trên cùng nguồn dữ liệu với 1.077 mẫu, loại các hàng thiếu hơn năm thuộc tính, điền trung vị, chuẩn hóa Z-score và dùng cosine. Nhãn lớp chỉ được dùng để tính độ đo sau khi phân cụm. Bảng~\ref{tab:micehierarchy} đặt số cụm của bài báo cạnh số cụm và chất lượng từng mức do nhóm đo được.
+
+\begin{table}[!t]\centering
+\caption{Tái hiện đường đi phân cấp Mice (Figure 3). NMI, ARI và ACC của nhóm được tính sau phân cụm; số cụm của bài báo lấy từ mô tả Figure 3.}\label{tab:micehierarchy}
+\scriptsize\begin{tabular}{@{}rrrrrr@{}}\toprule
+Mức & $k$ bài báo & $k$ nhóm & NMI nhóm & ARI nhóm & ACC nhóm\\\midrule
+1 & 351 & 344 & .5258 & .0301 & .0409\\
+2 & 106 & 114 & .6001 & .1162 & .1161\\
+3 & 24 & 33 & .4930 & .1787 & .2414\\
+4 & 8 & 8 & .2696 & .1107 & .3389\\
+5 & 4 & 2 & .0754 & .0451 & .2145\\
+6 & 3 & --- & --- & --- & ---\\\bottomrule
+\end{tabular}
+\end{table}
+
+Đây là thực nghiệm cốt lõi thứ hai vì nó kiểm tra toàn bộ diễn tiến phân cấp đã công bố, thay vì chỉ một điểm NMI tại $k=8$. Kết quả nhóm đi theo $344\to114\to33\to8\to2$ cụm; chỉ mức bốn trùng số cụm với bài báo. Tại $k=8$, NMI của nhóm là .2696 so với .5164 được công bố. Chênh lệch này được giữ lại và phân tích, không quy thành sai số tái hiện cùng giao thức vì cách xử lý dữ liệu/đặc trưng của tác giả chưa được xác minh. Đối chiếu với gói tham chiếu ở phần sau xác nhận mã nhóm tạo đúng các phân hoạch của gói trên những đầu vào nhóm đã thử; nó không chứng minh tiền xử lý hai nghiên cứu giống nhau.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=.98\columnwidth]{mice_preprocess_levels.png}
+\caption{Các đường NMI theo cấp FINCH từ bốn tiền xử lý của nhóm; đường nét đứt là điểm công bố tại $k=8$, chỉ dùng làm mốc tham khảo, không phải cùng giao thức.}\label{fig:micepre}
+\end{figure}
+
+\subsection{Kiểm chứng mã tự viết với FINCH tham chiếu}
+Để tách lỗi code khỏi khác biệt dữ liệu, nhóm cài \texttt{finch-clust==0.2.3} từ nguồn tham chiếu~\cite{finchcode}, chạy cùng ma trận và cosine, sau đó so nhãn của \texttt{src/finch.py} với nhãn do gói tham chiếu tạo. NMI và số cụm ở từng cấp giống nhau trên cả hai cấu hình \emph{median raw} và \emph{median standard}. Nhóm kiểm tra thêm \emph{Adjusted Rand Index giữa hai phân hoạch} (không phải ARI so với nhãn lớp): cả mười cấp đều có ARI bằng $1.000000$, như Bảng~\ref{tab:mouseari}. Đây là chứng cứ mạnh rằng \emph{phần dựng phân cấp} của nhóm cho cùng cách chia mẫu ở những cấu hình đã thử, dù số nhãn cụm có thể bị hoán vị.
+
+\begin{table}[!t]\centering
+\caption{Đối chiếu mã Group\_9 với gói FINCH tham chiếu, dùng ARI giữa \emph{hai bộ nhãn phân cụm}.}\label{tab:mouseari}
+\scriptsize\begin{tabular}{@{}lcc@{}}\toprule
+Cấu hình & Số cấp so sánh & ARI mọi cấp\\\midrule
+Median raw, cosine & 5 & 1.000000\\
+Median StandardScaler, cosine & 5 & 1.000000\\\bottomrule
+\end{tabular}
+\end{table}
+
+Phép kiểm chứng này xác nhận hai cài đặt tạo cùng các phân hoạch phân cấp ở mười cấp được so sánh; với \emph{median standard}, cấp thứ tư có đúng tám cụm và NMI .2696 ở cả hai cài đặt. So với mốc công bố .5164, chênh lệch mô tả là $-0.2468$ NMI, tương đương $-47.79\%$ tương đối. Đây \emph{không phải sai số tái hiện cùng giao thức}: cách xử lý thiếu, chuẩn hóa và đặc trưng đầu vào của tác giả chưa được xác minh trùng khớp. Không quy chênh lệch này cho lỗi cài đặt khi phân hoạch của hai implementation đã khớp.
+
+\subsection{Bài học từ chênh lệch với nghiên cứu 2019}
+Theo nhóm, có ba điều cần nói rõ khi bảo vệ. Thứ nhất, bộ Mice từ UCI thực sự có giá trị thiếu; quyết định bỏ mẫu và cách điền trống có thể thay đổi thứ tự hàng xóm. Thứ hai, FINCH tạo \emph{một dãy} phân hoạch: silhouette có thể chọn mức rất mịn (338 cụm) trong khi bài báo trình bày nghiệm tám cụm; hai chính sách khác nhau không nên so chỉ qua NMI. Thứ ba, cùng số mẫu và cùng tên dữ liệu vẫn chưa đảm bảo cách chuẩn hóa, chọn đặc trưng và xử lý trường hợp đồng khoảng cách giống hệt tác giả. Vì vậy nhóm báo cáo chênh lệch NMI như một đối chiếu số học có giới hạn, không gọi là phần trăm sai số tái hiện chính thức. Hiện có thể kết luận chắc nhất rằng mã dựng phân cấp đã qua phép đối chiếu tham chiếu và chất lượng trên Mice còn nhạy với tiền xử lý. Toàn bộ số liệu kiểm chứng được lưu ở \texttt{results/mice\_reference\_comparison.csv} và \texttt{results/mice\_implementation\_validation.csv}.

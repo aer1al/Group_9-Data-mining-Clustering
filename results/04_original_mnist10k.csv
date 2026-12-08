@@ -1,0 +1,5 @@
+dataset,method,n,d,true_k,pred_k,runtime_seconds,ACC,NMI,ARI,Silhouette,DBI,CH,paper_FINCH_NMI_percent,verified_relative_error_percent,same_paper_protocol_verified,feature_caveat
+mnist10k,FINCH_auto_silhouette,10000,784,10,4,2.4699,0.4045,0.5878649044393292,0.31704806937956703,0.03260258957743645,3.3063636268232868,501.5577425198996,97.55,,False,raw pixels; not comparable directly with authors CNN features
+mnist10k,FINCH_refine_to_true_k_oracle,10000,784,10,10,2.7486,0.5245,0.7004759770474285,0.4740597707186053,0.00922828633338213,2.8083289359003674,298.66439507538485,97.55,,False,raw pixels; not comparable directly with authors CNN features
+mnist10k,KMeans_true_k,10000,784,10,10,6.4109,0.5374,0.5016601071638936,0.3790787886591178,0.05826418474316597,2.8356493970557444,396.47955413758194,97.55,,False,raw pixels; not comparable directly with authors CNN features
+mnist10k,Agglomerative_Ward_true_k,10000,784,10,10,20.0429,0.6948,0.7114404571346599,0.6063391081376247,0.041694123297929764,3.1138271920602603,338.4468868860049,97.55,,False,raw pixels; not comparable directly with authors CNN features

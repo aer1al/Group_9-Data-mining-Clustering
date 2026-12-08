@@ -1,0 +1,12 @@
+dataset,paper_NMI_percent,paper_n,source,own_NMI_percent,relative_difference_percent,comparison_status
+Mice Protein,51.64000000,1077,"Table 2, FINCH estimated k=8",,,NOT COMPARABLE: feature/data not identical
+REUTERS 10k,44.88000000,10000,"Table 2, FINCH estimated k=4",,,NOT COMPARABLE: feature/data not identical
+STL-10,85.05000000,13000,"Table 2, FINCH estimated k=10",,,NOT COMPARABLE: feature/data not identical
+MNIST 10k CNN,97.55000000,10000,"Table 2, FINCH estimated k=10",,,NOT COMPARABLE: feature/data not identical
+MNIST 70k CNN,98.84000000,70000,"Table 2, FINCH estimated k=10",,,NOT COMPARABLE: feature/data not identical
+BBTs01,89.79000000,199346,"Table 3, FINCH estimated k=6",,,NOT COMPARABLE: feature/data not identical
+BFs05,82.46000000,206254,"Table 3, FINCH estimated k=7",,,NOT COMPARABLE: feature/data not identical
+MNIST 8M CNN estimated,96.55000000,8100000,"Table 4, estimated k=13",,,NOT COMPARABLE: feature/data not identical
+MNIST 8M CNN true,99.54000000,8100000,"Table 4, oracle k=10",,,NOT COMPARABLE: feature/data not identical
+MNIST 8M PIXELS estimated,46.49000000,8100000,"Table 4, estimated k=11",,,NOT COMPARABLE: feature/data not identical
+MNIST 8M PIXELS true,63.84000000,8100000,"Table 4, oracle k=10",,,NOT COMPARABLE: feature/data not identical

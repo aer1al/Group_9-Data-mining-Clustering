@@ -1,0 +1,17 @@
+{
+  "repository": "ssarfraz/FINCH-Clustering",
+  "revision": "3a69169586f23bcec4f420df167549567c07bf07",
+  "dataset": "stl10",
+  "files": [
+    {
+      "file": "ssarfraz_3a69169586f2_0_data.mat",
+      "url": "https://media.githubusercontent.com/media/ssarfraz/FINCH-Clustering/3a69169586f23bcec4f420df167549567c07bf07/data/STL-10/data.mat",
+      "sha256": "f2a0d7a3e444d34851c4da4553473f735fdf2de688c6d89309626f747812e137"
+    },
+    {
+      "file": "ssarfraz_3a69169586f2_1_labels.mat",
+      "url": "https://media.githubusercontent.com/media/ssarfraz/FINCH-Clustering/3a69169586f23bcec4f420df167549567c07bf07/data/STL-10/labels.mat",
+      "sha256": "d20998bb9a6e46fb003dec25fe91b367926d83b19cf71e663623456f2aa3f40c"
+    }
+  ]
+}

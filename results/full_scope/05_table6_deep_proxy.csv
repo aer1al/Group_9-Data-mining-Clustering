@@ -1,0 +1,3 @@
+study,dataset,n,d,method,true_k,pred_k,runtime_seconds,ACC,NMI,ARI,Silhouette,DBI,CH
+table6_analogue,digits_OFFLINE_PROXY,1797,64,FINCH_before_self_training,10,19,0.21291000,0.64440735,0.77743492,0.63160554,0.07859434,2.28272188,68.87183802
+table6_analogue,digits_OFFLINE_PROXY,1797,32,FINCH_after_pseudolabel_MLP,10,28,2.04488000,0.51697273,0.74612222,0.55725150,0.24636128,1.55270460,180.38264726

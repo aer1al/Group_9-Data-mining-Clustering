@@ -1,0 +1,40 @@
+\section{Thực nghiệm bổ sung trên MNIST-10k}
+\label{sec:mnist10k}
+
+Nhóm đã chạy thuật toán FINCH trên 10.000 ảnh MNIST thực,
+sử dụng biểu diễn pixel thô gồm 784 chiều cho mỗi ảnh.
+Các kết quả được lấy trực tiếp từ dữ liệu CSV do chương trình
+sinh ra, không phải số liệu giả lập.
+
+\begin{table}[!t]
+\centering
+\scriptsize
+\caption{Kết quả phân cụm trên MNIST-10k với đặc trưng pixel thô.}
+\label{tab:mnist10k}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Phương pháp & $\hat{k}$ & NMI & ARI & ACC \\
+\midrule
+FINCH auto & 4 & 0.5879 & 0.3170 & 0.4045 \\
+FINCH oracle & 10 & 0.7005 & 0.4741 & 0.5245 \\
+K-Means & 10 & 0.5017 & 0.3791 & 0.5374 \\
+Ward & 10 & 0.7114 & 0.6063 & 0.6948 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Chế độ FINCH tự động không sử dụng số lớp thực để
+lựa chọn phân hoạch. Ngược lại, chế độ oracle sử dụng
+thông tin số cụm đích $k=10$; vì vậy cần phân biệt
+hai giao thức khi so sánh kết quả.
+
+Do nghiên cứu gốc sử dụng đặc trưng CNN thay vì
+biểu diễn pixel thô, kết quả này chưa được xem là
+tái hiện cùng điều kiện với bài báo FINCH.
+Nhóm không sử dụng chênh lệch NMI để khẳng định
+sai số tái hiện khi các đặc trưng đầu vào chưa tương đương.
+
+\paragraph{Theo dõi thực nghiệm.}
+Các kết quả thực nghiệm đã được đồng bộ lên
+Weights \& Biases tại
+\href{https://forge.coreweave.com/wandb/thieuquang01082006-university-of-science-vnu-hcm/group9-finch-reproduction}{Project FINCH trên W\&B}.

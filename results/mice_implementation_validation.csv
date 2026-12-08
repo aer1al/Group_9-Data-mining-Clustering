@@ -1,0 +1,11 @@
+preprocessing,level,clusters,ARI_own_vs_author,identical_partition
+median_raw,1,351,1.0,True
+median_raw,2,105,1.0,True
+median_raw,3,23,1.0,True
+median_raw,4,5,1.0,True
+median_raw,5,2,1.0,True
+median_standard,1,344,1.0,True
+median_standard,2,114,1.0,True
+median_standard,3,33,1.0,True
+median_standard,4,8,1.0,True
+median_standard,5,2,1.0,True

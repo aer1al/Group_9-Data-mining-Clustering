@@ -1,0 +1,54 @@
+\section{Kiểm tra lại kết luận bằng nhiều lần chạy}
+\label{sec:rigor}
+\subsection{Đổi láng giềng có thực sự làm đổi cụm?}
+Ở thí nghiệm trước, nhóm thêm nhiễu Gaussian vào Wine và thấy điểm số lên xuống. Nhưng chỉ nhìn NMI thì chưa trả lời được \emph{vì sao}. Vì FINCH tạo cụm từ láng giềng thứ nhất, nhóm kiểm tra thêm tỷ lệ các chỉ số láng giềng bị thay đổi. Cách thử như sau: giữ dữ liệu chuẩn hoá $X$, tạo $20$ ma trận nhiễu độc lập $Z_s$, rồi với mỗi hạt giống $s$ chạy cùng năm mức $\sigma$. Nhãn thật không tham gia tạo đồ thị; nó chỉ được dùng để chấm NMI và ARI sau cùng:
+\begin{equation}\label{eq:rigornoise}
+X_{s,\sigma}=X+\sigma Z_s, \quad
+q_{s,\sigma}=\frac{1}{n}\sum_{i=1}^n\mathbf{1}[\kappa_i(X_{s,\sigma})\ne\kappa_i(X)].
+\end{equation}
+Trong đó $q$ là phần mẫu bị đổi láng giềng thứ nhất so với dữ liệu sạch. Nhóm dùng một ma trận $Z_s$ cho mọi $\sigma$ trong cùng hạt giống để dễ so mức độ ảnh hưởng, nhưng đổi $Z_s$ giữa các hạt giống. Đây là \emph{ablation bổ sung tự thiết kế}, không phải thí nghiệm gốc của tác giả.
+
+\begin{table}[!t]\centering
+\caption{Wine: 20 lần ở mỗi mức nhiễu; NMI báo cáo trung bình $\pm$ độ lệch chuẩn. Tỷ lệ đổi NN và ARI so với phân hoạch sạch cũng được đo trực tiếp.}\label{tab:rigornoise}
+\scriptsize\begin{tabular}{@{}rccc@{}}\toprule
+$\sigma$ & NMI FINCH & Đổi NN & ARI vs sạch\\\midrule
+0.00 & $.709\pm.000$ & $0.0\%$ & $1.000$\\
+0.15 & $.746\pm.056$ & $35.1\%$ & $.845$\\
+0.30 & $.656\pm.110$ & $60.3\%$ & $.630$\\
+0.60 & $.572\pm.103$ & $85.1\%$ & $.523$\\
+1.00 & $.370\pm.078$ & $93.6\%$ & $.325$\\\bottomrule
+\end{tabular}\end{table}
+
+Từ Bảng~\ref{tab:rigornoise}, nhóm nhận thấy khi $\sigma$ tăng lên $1.0$, hơn $93\%$ mẫu đã đổi láng giềng. Đồng thời, ARI giữa phân hoạch nhiễu và phân hoạch sạch giảm xuống khoảng $.325$. Như vậy, ảnh hưởng của nhiễu không chỉ xuất hiện ở điểm NMI: \emph{đầu vào của quy tắc nối cụm đã thay đổi mạnh}. Ở $\sigma=.15$, NMI trung bình lại tăng từ $.709$ lên $.746$, nên không thể nói cứ thêm nhiễu là điểm sẽ giảm ngay. Việc lặp 20 lần giúp tránh dựa vào một seed may mắn. Kết quả là tương quan trên dữ liệu này; chưa đủ để kết luận mọi tập dữ liệu sẽ có cơ chế hệt như vậy.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=.97\columnwidth]{../results/rigorous/neighbor_stability.png}
+\caption{Biểu đồ tự tạo từ 100 lượt chạy Wine. Chất lượng phân cụm và độ ổn định đầu ra được đặt cạnh tỷ lệ đổi láng giềng.}\label{fig:rigorneighbors}
+\end{figure}
+
+\subsection{Cụm không cân bằng: thử một tình huống khó hơn}
+Hai bộ khuôn mặt giả lập cũ có tâm cụm khá xa, nên điểm số rất cao chưa cho thấy thuật toán xử lý dữ liệu khó ra sao. Nhóm bổ sung một bộ giả lập \emph{mất cân bằng}: bốn nhóm có $800,500,160,70$ mẫu trong không gian mười chiều. Sau đó thay khoảng cách giữa tâm cụm bằng ba mức $0.8,1.5,3.0$, mỗi mức năm seed. Mục đích là xem FINCH có còn tìm được các nhóm nhỏ khi những nhóm lớn che lấp chúng hay không. Bảng~\ref{tab:rigoroverlap} báo cáo trung bình NMI trên cùng dữ liệu, với hai đối chứng được cấp trước $k=4$; do đó K-Means và Ward có ưu thế về thông tin.
+
+\begin{table}[!t]\centering
+\caption{Cụm tổng hợp mất cân bằng: NMI trung bình theo độ tách tâm. K-Means và Ward được biết trước $k=4$.}\label{tab:rigoroverlap}
+\scriptsize\begin{tabular}{@{}rccc@{}}\toprule
+Độ tách & FINCH auto & K-Means oracle & Ward oracle\\\midrule
+0.8 & $.062$ & $.127$ & $.069$\\
+1.5 & $.237$ & $.398$ & $.299$\\
+3.0 & $.684$ & $.876$ & $.878$\\\bottomrule
+\end{tabular}\end{table}
+
+FINCH đạt NMI $.062$ ở mức chồng lấn nặng ($0.8$) và cũng không bằng hai đối chứng tại mức dễ ($3.0$). Điều này không có nghĩa FINCH nói chung kém hơn: bài toán cụ thể dùng các cụm Gaussian với kích thước rất lệch, còn hai thuật toán kia được biết số nhóm thật. Nhưng nó chỉ ra một điểm cần cảnh giác: FINCH không tự đảm bảo mức phân hoạch được chọn bằng silhouette là mức phản ánh đúng \emph{nhóm nhỏ}. Khi dùng trong dữ liệu khách hàng hay khuôn mặt, nhóm cho rằng cần kiểm tra phân bố kích thước cụm thay vì chỉ xem NMI tổng thể.
+
+\subsection{Lặp MLP và tách chi phí chọn mức}
+Với cùng kiến trúc và tối đa 300 vòng huấn luyện, nhóm lặp MLP trên ba seed 11, 23, 37 bằng nhãn giả FINCH, không dùng nhãn thật để fit. NMI trung bình sau MLP là 0.777810 (SD 0.010693), so với 0.777435 trên đặc trưng gốc. ARI trung bình là 0.634, ACC trung bình là 0.677. NMI trung bình gần như không đổi; chỉ ba seed nên chưa đủ để kết luận MLP cải thiện FINCH một cách ổn định.
+
+Một điểm khác là bảng tốc độ cũ tính FINCH \emph{cộng} bước chọn mức bằng silhouette, trong khi K-Means/Ward được nhập sẵn $k$. Nhóm chạy lại và tách riêng hai phần. Trên máy Windows/Python 3.13.1 ở kết quả CSV mới nhất, tại $n=1400$ thời gian trung bình dựng hierarchy là khoảng $0.440$ giây, còn cộng chọn mức là $0.466$ giây (ba lần). Đây là số đo riêng của phiên chạy mới, không phải thời gian trong bài báo. Điều này không phải bằng chứng thuật toán FINCH luôn nhanh hơn: môi trường, số luồng, số đặc trưng và cách tìm hàng xóm có thể làm thứ tự thay đổi.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=.97\columnwidth]{../results/rigorous/fair_runtime_updated.png}
+\caption{Thời gian đo được trên cùng máy và cùng tập con Digits, mỗi điểm là trung bình ba lần. ``build only'' và ``build + silhouette'' là hai chi phí khác nhau.}\label{fig:rigortime}
+\end{figure}
+
+\subsection{Nhóm tự đánh giá độ tin cậy của kết quả}
+Nhóm xem các thí nghiệm bổ sung là phần \emph{kiểm tra lập luận}, không phải giấy chứng nhận rằng đã lặp lại số liệu của tác giả. Độ lệch tương đối so với bài báo chỉ có ý nghĩa khi dùng cùng tập dữ liệu, biểu diễn đặc trưng, cách chọn phân hoạch và độ đo. Wine/Digits, synthetic faces và MLP nhỏ của nhóm khác với giao thức được công bố nên cột sai lệch phần trăm tương ứng được giữ trống có chủ đích. Để đi xa hơn mức hiện tại, cần chạy các đặc trưng khuôn mặt và CNN gốc hoặc dữ liệu tương đương đủ sát, kiểm chứng trên máy nhóm, công khai kết quả thực trên W\&B và hoàn tất Run All trên marimo. Đây là những giới hạn phải nêu khi bảo vệ, không nên che bằng bảng điểm đẹp.

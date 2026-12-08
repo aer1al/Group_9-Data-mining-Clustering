@@ -1,0 +1,11 @@
+title: "FINCH: phân cụm phân cấp dựa trên quan hệ láng giềng thứ nhất"
+author: "Nhóm 9 — Khai thác dữ liệu và ứng dụng"
+copyright: ""
+only_build_toc_files: true
+
+execute:
+  execute_notebooks: "off"
+
+html:
+  use_issues_button: false
+  use_repository_button: false

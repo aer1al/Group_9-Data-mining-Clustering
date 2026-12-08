@@ -1,0 +1,4 @@
+dataset,n,d,k,selection,NMI_percent,paper_NMI_percent,absolute_gap_percentage_points,ARI,ACC_Hungarian_percent,source,revision,protocol
+mice,1077,77,8,natural partition with target k,51.465256435465044,51.64,0.17474356453495687,0.34773950585629015,48.282265552460544,ssarfraz/FINCH-Clustering,3a69169586f23bcec4f420df167549567c07bf07,historical MATLAB distance guard (independent implementation)
+mnist10k,10000,4096,10,"requested k (oracle), not natural partition",97.54639302938489,97.55,0.003606970615109617,0.9820276096076896,99.18,ssarfraz/FINCH-Clustering,3a69169586f23bcec4f420df167549567c07bf07,original independent FINCH (unpruned)
+stl10,13000,2048,10,natural partition with target k,85.04296418501592,85.05,0.00703581498407857,0.7796854681691374,81.50769230769231,ssarfraz/FINCH-Clustering,3a69169586f23bcec4f420df167549567c07bf07,original independent FINCH (unpruned)
