@@ -300,5 +300,5 @@ Group confirmation: FINCH was approved by the instructor and was not already reg
 
 - Một seed: NMI 0.777435 → 0.746122, ACC 0.644407 → 0.516973.
 - Ba seed: NMI trung bình 0.777810 (SD 0.010693), ARI 0.634076, ACC 0.677054.
-- Kết quả mới chưa đồng bộ lên W&B/Molab; các link cũ là phiên bản trước.
+- Kết quả mới đã đồng bộ lên W&B/Molab.
 <!-- MLP300_END -->
