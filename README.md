@@ -13,8 +13,8 @@
 
 | Họ và tên | MSSV | Nội dung thực hiện |
 |---|---|---|
-| Thiều Quang | 24127114 | Cài đặt FINCH, chuẩn bị dữ liệu, thiết kế và chạy thí nghiệm, xây dựng notebook marimo, đánh giá kết quả và biên soạn báo cáo |
-| Tôn Thất Việt Khoa | 24127190 | Phụ trách thực nghiệm trên Google Colab: thiết lập môi trường chạy, trình bày kết quả phân cụm bằng bảng và biểu đồ. |
+| Thiều Quang | 24127114 | Cài đặt FINCH, chuẩn bị dữ liệu, thiết kế và chạy thí nghiệm, xây dựng notebook marimo, đánh giá kết quả và thiết lập Weight & Bias  |
+| Tôn Thất Việt Khoa | 24127190 | Phụ trách thực nghiệm trên Google Colab: thiết lập môi trường chạy, trình bày kết quả phân cụm bằng bảng và biểu đồ và tổng hợp báo cáo. |
 
 ## 3. Cấu trúc dự án
 
