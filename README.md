@@ -230,15 +230,15 @@ Multiseed noise ablation:
 - No relative error from these proxies is scientifically meaningful against original paper tables.
 - Times are machine- and implementation-specific; original papers metrics are preserved separately.
 
-### Đối chiếu rubric bản trước
+
 
 # Đối chiếu rubric với bằng chứng thực tế
 
-Mục tiêu của nhóm là mức **Tốt và cố gắng hướng tới Xuất sắc**, không khẳng định trước điểm chấm.
+Mục tiêu của nhóm là mức **Tốt và cố gắng hướng tới Xuất sắc**.
 
 | Tiêu chí của đề | Bằng chứng có thể kiểm tra | Điều còn thiếu |
 |---|---|---|
-| A. Bối cảnh, tiền nhiệm, đóng góp | `Report.pdf`: Giới thiệu, K-Means/HAC/Spectral | Giảng viên hỏi đáp sẽ đánh giá thực sự hiểu bài |
+| A. Bối cảnh, tiền nhiệm, đóng góp | `Report.pdf`: Giới thiệu, K-Means/HAC/Spectral | Giảng viên  chấm sẽ đánh giá thực sự hiểu bài |
 | A. Công thức và phương pháp | `src/finch.py`, test `test_implicit_edges_equal_literal_equation` | Tự giải thích Eq. 1 và cách chọn mức |
 | A. Phê bình và giả định | Report: độ phức tạp kNN, tie, chọn mức, oracle k; `results/rigorous` | Tăng bài thực nghiệm thực địa nếu có |
 | B. Cài đặt độc lập | `src/finch.py`, 15 test, đối chiếu 10 phân hoạch Mice với gói tham chiếu | Phân hoạch khớp không xác nhận giao thức dữ liệu giống paper |
@@ -248,7 +248,7 @@ Mục tiêu của nhóm là mức **Tốt và cố gắng hướng tới Xuất 
 | B. Ablation có insight | `notebooks/11`, 20 seed/mức, NN change rate + ARI clean | Cần diễn giải suy luận nhân quả có điều kiện |
 | B. Dữ liệu mới | `notebooks/03`, Wisconsin Breast Cancer | Có thể bổ sung domain khác sau này |
 | B. Tính ổn định | `notebooks/12`, `13`, `14` | Tái chạy trên thiết bị nhóm, lưu log |
-| Theo dõi và nộp bài | README, requirements, report PDF, paper PDF; marimo export 14/14 thành công | GitHub/Molab/W&B công khai cần tài khoản nhóm; xác nhận paper cần giảng viên |
+| Theo dõi và nộp bài | README, requirements, report PDF, paper PDF; marimo export 14/14 thành công | GitHub/Molab/W&B công khai cần tài khoản nhóm; xác nhận paper trên link đăng kí bài báo của nhóm trong lớp 24KHMT1 |
 
 ## Điều không được tuyên bố
 
